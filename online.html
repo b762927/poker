@@ -240,10 +240,13 @@
       <button id="btnRaise" class="raise">加注</button>
     </div>
     <div class="row raise-row" id="raiseRow" style="display:none">
-      <input type="range" id="raiseSlider" step="any" />
-      <button id="btnHalf" class="ghost small">½ 池</button>
-      <button id="btnPot" class="ghost small">1 池</button>
-      <button id="btnAllIn" class="ghost small">全下</button>
+      <span style="font-size:12.5px;color:#9fb3a3">加注到</span>
+      <input type="number" id="raiseInput" step="10" min="10" style="width:96px;background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:9px;padding:9px 6px;font-size:15px;text-align:center" />
+      <button id="b10" class="ghost small">10</button>
+      <button id="b20" class="ghost small">20</button>
+      <button id="b50" class="ghost small">50</button>
+      <button id="b100" class="ghost small">100</button>
+      <button id="btnAllIn" class="danger small">全下</button>
     </div>
     <div class="row" id="hostRow" style="display:none">
       <button id="btnStart" class="primary big">开始牌局 ▶</button>
@@ -476,9 +479,9 @@ function renderRoundPill(m){
 
 function renderScoreboard(m){
   const rows = m.players.slice().sort((a, b) => b.stack - a.stack);
-  let html = `<table><tr><th>#</th><th>记分牌 · 盲注 10/20 · 初始 1000</th><th>筹码</th><th>盈亏</th><th>身份</th></tr>`;
+  let html = `<table><tr><th>#</th><th>记分牌 · 盲注 10/20 · 初始 10000 · 允许欠分</th><th>积分</th><th>盈亏</th><th>身份</th></tr>`;
   rows.forEach((p, i) => {
-    const delta = p.stack - 1000;
+    const delta = p.stack - 10000;
     const roles = [];
     if (m.sbSeat === p.seat && !p.out) roles.push('<span class="badge sb">小盲</span>');
     if (m.bbSeat === p.seat && !p.out) roles.push('<span class="badge bb">大盲</span>');
@@ -524,7 +527,7 @@ function renderSeats(m){
     html += `<div class="${cls.join(' ')}">
       <div class="name">${dealer}${p.name} ${tags.join('')}</div>
       <div class="cards">${cards}</div>
-      <div class="stack">${p.out ? '已出局' : `筹码 ${p.stack}`}</div>
+      <div class="stack">${p.out ? '已出局' : `积分 ${p.stack}${p.stack < 0 ? '（欠）' : ''}`}</div>
       ${bet}
     </div>`;
   }
@@ -549,7 +552,7 @@ function renderHero(m){
   $('heroArea').classList.toggle('winner', !!me.wonThisHand);
 
   let html = `<div><b>${me.name}(你)</b>${me.dealer ? ' <span class="dealer">D</span>' : ''}${me.isHost ? ' <span class="tag host">房主</span>' : ''}${me.out ? ' · <span style="color:#f1998f">已出局</span>' : ''}</div>`;
-  html += `<div>筹码 <b>${me.stack}</b>${me.bet > 0 ? ` · 下注 <b>${me.bet}</b>` : ''}${me.allIn ? ' · <span style="color:#ff9a8a">全下</span>' : ''}${(me.folded && !me.out) ? ' · 已弃牌' : ''}${me.waiting ? ' · 下一手入座' : ''}</div>`;
+  html += `<div>积分 <b>${me.stack}</b>${me.stack < 0 ? ' · <span style="color:#f1998f">欠分</span>' : ''}${me.bet > 0 ? ` · 下注 <b>${me.bet}</b>` : ''}${(me.folded && !me.out) ? ' · 已弃牌' : ''}${me.waiting ? ' · 下一手入座' : ''}</div>`;
   if (me.wonThisHand && me.wonTotal > 0) html += `<div style="color:#8ff0b0">赢得 +${me.wonTotal}</div>`;
   if (m.board.length >= 3 && !me.folded && me.hole && me.hole.length === 2) {
     const sc = bestHand(me.hole.map(asCard).concat(m.board.map(asCard)), m.mode);
@@ -572,11 +575,7 @@ function renderChat(){
 }
 
 function updateRaiseLabel(m){
-  const me = m.players[m.you];
-  const maxTo = me.bet + me.stack;
-  if (pendingRaise >= maxTo) $('btnRaise').textContent = `全下 ${maxTo}`;
-  else if (m.currentBet === 0) $('btnRaise').textContent = `下注 ${pendingRaise}`;
-  else $('btnRaise').textContent = `加注到 ${pendingRaise}`;
+  $('btnRaise').textContent = `加注到 ${pendingRaise}`;
 }
 
 function updateControls(m){
@@ -585,15 +584,12 @@ function updateControls(m){
 
   // 房主操作行：未开局或牌局结束时显示“开始”
   $('modePill').textContent = m.mode === 'short' ? '短牌 36 张' : '标准 52 张';
-  const canStart = !m.players.some(p => !p.out && !p.waiting) || m.players.filter(p => !p.out && !p.waiting).length < 2
-    ? m.players.filter(p => p.connected && !p.out).length >= 2
-    : false;
 
   if (m.state === 'playing') {
     $('hostRow').style.display = 'none';
   } else {
     $('hostRow').style.display = isHost ? 'flex' : 'none';
-    $('btnStart').style.display = (m.state === 'idle' || m.state === 'over') && m.players.filter(p => p.connected && !p.out).length >= 2 ? '' : 'none';
+    $('btnStart').style.display = m.players.filter(p => p.connected && !p.out).length >= 2 ? '' : 'none';
     $('btnStart').textContent = m.state === 'over' && !m.gameOver ? '下一手 ▶' : '开始牌局 ▶';
     $('modeSwitch').value = m.mode;
     $('roundsSwitch').value = String(m.maxRounds);
@@ -608,26 +604,17 @@ function updateControls(m){
     }
     $('statusMsg').textContent = `轮到你行动 ${remain}`;
     $('actionRow').style.display = 'flex';
-    const toCall = Math.min(m.currentBet - me.bet, me.stack);
-    $('btnCheck').style.display = toCall === 0 ? '' : 'none';
+    const toCall = m.currentBet - me.bet;
+    $('btnCheck').style.display = toCall <= 0 ? '' : 'none';
     $('btnCall').style.display = toCall > 0 ? '' : 'none';
-    $('btnCall').textContent = (toCall >= me.stack) ? `全下跟注 ${toCall}` : `跟注 ${toCall}`;
+    $('btnCall').textContent = `跟注 ${toCall}`;
 
-    const maxTo = me.bet + me.stack;
-    const canRaise = maxTo > m.currentBet && me.stack > 0;
-    if (canRaise) {
-      const minTo = Math.min(Math.max(m.currentBet + m.minRaise, 20), maxTo);
-      pendingRaise = Math.round(Math.max(minTo, Math.min(maxTo, pendingRaise || minTo)));
-      $('raiseSlider').min = minTo;
-      $('raiseSlider').max = maxTo;
-      $('raiseSlider').value = pendingRaise;
-      $('raiseRow').style.display = 'flex';
-      $('btnRaise').style.display = '';
-      updateRaiseLabel(m);
-    } else {
-      $('raiseRow').style.display = 'none';
-      $('btnRaise').style.display = 'none';
-    }
+    const minTo = m.currentBet + m.minRaise; // 最低加注 = 当前注 + 10
+    pendingRaise = Math.max(minTo, Math.round((pendingRaise || minTo) / 10) * 10);
+    $('raiseInput').value = pendingRaise;
+    $('raiseRow').style.display = 'flex';
+    $('btnRaise').style.display = '';
+    updateRaiseLabel(m);
   } else {
     $('actionRow').style.display = 'none';
     $('raiseRow').style.display = 'none';
@@ -686,15 +673,31 @@ function bindUI(){
   $('btnCall').addEventListener('click', () => act({ type: 'call' }));
   $('btnRaise').addEventListener('click', () => act({ type: 'raise', amount: pendingRaise }));
 
-  $('raiseSlider').addEventListener('input', () => {
-    pendingRaise = Math.round(+$('raiseSlider').value);
-    if (S) updateRaiseLabel(S);
+  const setRaiseTo = v => {
+    const m = S; if (!m) return;
+    const minTo = m.currentBet + m.minRaise;
+    v = Math.max(minTo, Math.round(v / 10) * 10);
+    pendingRaise = v;
+    $('raiseInput').value = v;
+    updateRaiseLabel(m);
+  };
+  const quickRaise = n => { const m = S; if (m) setRaiseTo(m.currentBet + n); };
+  $('b10').addEventListener('click', () => quickRaise(10));
+  $('b20').addEventListener('click', () => quickRaise(20));
+  $('b50').addEventListener('click', () => quickRaise(50));
+  $('b100').addEventListener('click', () => quickRaise(100));
+  $('raiseInput').addEventListener('input', () => {
+    const m = S; if (!m) return;
+    const minTo = m.currentBet + m.minRaise;
+    pendingRaise = Math.max(minTo, Math.round((+$('raiseInput').value || minTo) / 10) * 10);
+    updateRaiseLabel(m);
   });
-  $('btnHalf').addEventListener('click', () => setRaise(S, 0.5));
-  $('btnPot').addEventListener('click', () => setRaise(S, 1));
   $('btnAllIn').addEventListener('click', () => {
-    const me = S.players[S.you];
-    setRaiseTo(me.bet + me.stack);
+    const m = S; if (!m) return;
+    const me = m.players[m.you];
+    const allTo = me.bet + me.stack;
+    if (allTo <= m.currentBet) act({ type: 'call' }); // 剩余分不够跟注 → 直接全跟（欠分）
+    else setRaiseTo(allTo);
   });
 
   $('btnStart').addEventListener('click', () => send({ t: 'start' }));
@@ -721,23 +724,6 @@ function bindUI(){
   };
   $('btnSend').addEventListener('click', sendChat);
   $('chatInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
-}
-
-function setRaiseTo(v){
-  const m = S; if (!m) return;
-  const me = m.players[m.you];
-  const maxTo = me.bet + me.stack;
-  const minTo = Math.min(Math.max(m.currentBet + m.minRaise, 20), maxTo);
-  v = Math.max(minTo, Math.min(maxTo, Math.round(v / 10) * 10));
-  pendingRaise = v;
-  $('raiseSlider').value = v;
-  updateRaiseLabel(m);
-}
-function setRaise(m, frac){
-  if (!m) return;
-  const me = m.players[m.you];
-  const toCall = Math.min(m.currentBet - me.bet, me.stack);
-  setRaiseTo(m.currentBet + (m.pot + toCall) * frac);
 }
 
 bindUI();

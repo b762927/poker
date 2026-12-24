@@ -87,10 +87,10 @@ assert(run(`score5(${hand([[9,0],[9,1],[9,2],[9,3],[6,0]])})`) > scFlush, '短�
 run(`MODE = 'standard'`);
 assert(run('activeDeck().length') === 52, '标准牌堆应为 52 张');
 
-console.log('== 边池分配 ==');
+console.log('== 摊牌结算（记分制：无边池，赢家平分底池）==');
 const sidepot = run(`(() => {
   G.players = [makePlayer('你',true,0), makePlayer('B',false,1), makePlayer('C',false,2)];
-  G.players[0].committed = 100; G.players[0].stack = 0; G.players[0].allIn = true;
+  G.players[0].committed = 100; G.players[0].stack = 0;
   G.players[1].committed = 300; G.players[1].stack = 700;
   G.players[2].committed = 300; G.players[2].stack = 700;
   const c = (r,s)=>CARDS[s*13+(r-2)];
@@ -102,12 +102,12 @@ const sidepot = run(`(() => {
   distributeShowdown();
   return G.players.map(p=>p.stack).join(',');
 })()`);
-assert(sidepot === '300,1100,700', `边池分配错误: ${sidepot}（期望 300,1100,700）`);
+assert(sidepot === '700,700,700', `摊牌结算错误: ${sidepot}（期望 700,700,700，AA 赢 700 底池）`);
 
 const splitPot = run(`(() => {
   G.players = [makePlayer('你',true,0), makePlayer('B',false,1), makePlayer('C',false,2)];
-  G.players[0].committed = 500; G.players[0].stack = 500; G.players[0].allIn = true;
-  G.players[1].committed = 300; G.players[1].stack = 700; G.players[1].allIn = true;
+  G.players[0].committed = 500; G.players[0].stack = 500;
+  G.players[1].committed = 300; G.players[1].stack = 700;
   G.players[2].committed = 50;  G.players[2].stack = 950; G.players[2].folded = true;
   const c = (r,s)=>CARDS[s*13+(r-2)];
   G.players[0].hole = [c(14,0), c(14,1)];
@@ -117,7 +117,7 @@ const splitPot = run(`(() => {
   distributeShowdown();
   return G.players.map(p=>p.stack).join(',');
 })()`);
-assert(splitPot === '1025,1025,950', `平分池/退款分配错误: ${splitPot}（期望 1025,1025,950）`);
+assert(splitPot === '925,1125,950', `平分底池错误: ${splitPot}（期望 925,1125,950）`);
 
 if (failed) { console.error(`\n单元测试失败 ${failed} 项`); process.exit(1); }
 console.log('单元测试全部通过 ✅');

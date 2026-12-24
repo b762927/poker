@@ -68,7 +68,7 @@ class Bot {
     seventh.join(room);
     await sleep(400);
     assert(seventh.state === null, '第 7 人应被拒绝');
-    const TOTAL0 = alice.state.players.length * 1000;
+    const TOTAL0 = alice.state.players.length * 10000;
 
     // 断线重连：同名加入应回到原座位
     bob.ws.close();

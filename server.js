@@ -85,7 +85,7 @@ function handName(score, mode){
 }
 
 /* ============ 房间与游戏状态 ============ */
-const SB = 10, BB = 20, START_STACK = 1000;
+const SB = 10, BB = 20, START_STACK = 10000, MIN_BET = 10;
 const rooms = new Map(); // code -> room
 
 function newRoomCode(){
@@ -122,6 +122,7 @@ function newRoom(mode, maxRounds){
     sbSeat: -1, bbSeat: -1,
     riverLock: false,      // 最后一手河牌圈锁定加注
     riverRaised: false,
+    raisesThisRound: 0,    // 本圈加注次数（防无限拉锯）
     hostSeat: -1,
     players: [],          // 按座位顺序
     deck: [],
@@ -246,33 +247,31 @@ function sendNotice(room, text, exceptSeat = -1){
   }
 }
 
-/* ============ 下注逻辑 ============ */
+/* ============ 下注逻辑（记分制：允许负分、永不淘汰、无全下/边池） ============ */
 function postBlind(room, p, amt, label){
-  const a = Math.min(amt, p.stack);
-  p.stack -= a;
-  p.bet = a;
-  p.committed = a;
-  if (p.stack === 0) p.allIn = true;
-  addLog(room, `${p.name} ${label} ${a}`);
+  p.stack -= amt;        // 分数不足也照扣（记负分）
+  p.bet = amt;
+  p.committed = amt;
+  addLog(room, `${p.name} ${label} ${amt}`);
 }
 function collectBets(room){
   for (const p of room.players) { p.bet = 0; p.hasActed = false; }
   room.currentBet = 0;
-  room.minRaise = BB;
+  room.minRaise = MIN_BET;
 }
 function findNextNeedingAction(room, start){
   const n = room.players.length;
   for (let k = 0; k < n; k++) {
     const i = (start + k) % n;
     const p = room.players[i];
-    if (p.out || p.folded || p.allIn || p.stack <= 0) continue;
+    if (p.out || p.folded) continue;
     if (!p.hasActed || p.bet < room.currentBet) return i;
   }
   return -1;
 }
 function applyAction(room, p, act){
   room.actor = -1; // 行动后立刻清除，避免旧状态让客户端误以为还在等他
-  const toCall = Math.min(room.currentBet - p.bet, p.stack);
+  const toCall = room.currentBet - p.bet; // 记分制：分数不够也照跟（记负分）
   if (act.type === 'fold') {
     p.folded = true; p.hasActed = true;
     addLog(room, `${p.name} 弃牌`);
@@ -283,40 +282,33 @@ function applyAction(room, p, act){
     if (toCall <= 0) { p.hasActed = true; addLog(room, `${p.name} 过牌`); }
     else {
       p.stack -= toCall; p.bet += toCall; p.committed += toCall;
-      if (p.stack === 0) p.allIn = true;
       p.hasActed = true;
-      addLog(room, p.allIn ? `${p.name} 全下跟注 ${toCall}` : `${p.name} 跟注 ${toCall}`);
+      addLog(room, `${p.name} 跟注 ${toCall}${p.stack < 0 ? '（欠分）' : ''}`);
     }
   } else if (act.type === 'raise') {
-    // 最后一手河牌圈：一旦有人加注，禁止再反加，只能跟注或弃牌
-    if (room.riverLock && room.riverRaised) {
+    // 最后一手河牌圈：一旦有人加注，禁止再反加，只能跟注或弃牌；每圈最多 20 次加注防无限拉锯
+    if ((room.riverLock && room.riverRaised) || room.raisesThisRound >= 20) {
       applyAction(room, p, { type: 'call' });
       return;
     }
-    let raiseTo = Math.min(Math.round(+act.amount || 0), p.bet + p.stack);
-    if (raiseTo <= room.currentBet) {
-      applyAction(room, p, { type: 'call' });
-      return;
-    }
+    let raiseTo = Math.max(Math.round(+act.amount || 0), room.currentBet + MIN_BET); // 最低投注 10
     const prevBet = room.currentBet;
     const add = raiseTo - p.bet;
-    const inc = raiseTo - prevBet;
     p.stack -= add; p.bet = raiseTo; p.committed += add;
-    if (p.stack === 0) p.allIn = true;
-    if (inc >= room.minRaise) room.minRaise = inc;
     room.currentBet = raiseTo;
+    room.minRaise = MIN_BET;
     if (room.riverLock) room.riverRaised = true;
+    room.raisesThisRound++;
     for (const q of room.players) {
       if (q !== p && !q.folded && !q.out) q.hasActed = false;
     }
     p.hasActed = true;
-    if (p.allIn) addLog(room, `${p.name} 全下 ${raiseTo}`);
-    else if (prevBet === 0) addLog(room, `${p.name} 下注 ${raiseTo}`);
-    else addLog(room, `${p.name} 加注到 ${raiseTo}`);
+    if (prevBet === 0) addLog(room, `${p.name} 下注 ${raiseTo}${p.stack < 0 ? '（欠分）' : ''}`);
+    else addLog(room, `${p.name} 加注到 ${raiseTo}${p.stack < 0 ? '（欠分）' : ''}`);
   }
 }
 function autoAct(room, p){
-  const toCall = Math.min(room.currentBet - p.bet, p.stack);
+  const toCall = room.currentBet - p.bet;
   return toCall > 0 ? { type: 'fold' } : { type: 'check' };
 }
 
@@ -334,7 +326,7 @@ function waitForAction(room, seat, token){
     };
     pending.timer = setTimeout(() => {
       if (room.pending !== pending || room.token !== token) return;
-      addLog(room, `${p.name} 超时，自动${Math.min(room.currentBet - p.bet, p.stack) > 0 ? '弃牌' : '过牌'}`);
+      addLog(room, `${p.name} 超时，自动${room.currentBet - p.bet > 0 ? "弃牌" : "过牌"}`);
       pending.finish(autoAct(room, p));
     }, TURN_MS);
     // 每隔几秒重播一次状态：防止客户端漏收“轮到你”的广播（如手机锁屏、消息丢失）
@@ -355,7 +347,7 @@ function settlePending(room, seat, act){
 
 /* ============ 一手牌流程 ============ */
 function canBet(room){
-  return room.players.filter(p => !p.out && !p.folded && !p.allIn && p.stack > 0).length >= 2;
+  return room.players.filter(p => !p.out && !p.folded).length >= 2;
 }
 function alivePlayers(room){
   return room.players.filter(p => !p.out && !p.folded);
@@ -376,10 +368,9 @@ async function startHand(room){
   room.gameOver = false;
 
   for (const p of room.players) {
-    if (p.stack <= 0) p.out = true;
     p.hole = [];
     p.bet = 0; p.committed = 0;
-    p.folded = p.out || p.waiting;
+    p.folded = p.waiting;
     p.allIn = false;
     p.hasActed = false;
     p.revealed = false;
@@ -388,7 +379,7 @@ async function startHand(room){
     p.score = 0;
     p.handName = '';
   }
-  const seated = room.players.filter(p => !p.out && !p.waiting);
+  const seated = room.players.filter(p => !p.waiting); // 记分制：所有人都玩，永不淘汰
   if (seated.length < 2) {
     room.handRunning = false;
     room.state = 'over';
@@ -401,6 +392,7 @@ async function startHand(room){
   if (room.handNo === 1) room.roundSize = seated.length; // 一轮 = 开赛时在座玩家各当一次小盲
   room.riverLock = false;
   room.riverRaised = false;
+  room.raisesThisRound = 0;
   const totalHands = room.maxRounds > 0 ? room.maxRounds * Math.max(1, room.roundSize) : 0;
   const isLastHand = totalHands > 0 && room.handNo >= totalHands;
   let d = room.dealer;
@@ -490,7 +482,7 @@ async function bettingLoop(room, startCursor, token){
 
     if (!p.ws) {
       // 掉线托管
-      addLog(room, `${p.name} 掉线，自动${Math.min(room.currentBet - p.bet, p.stack) > 0 ? '弃牌' : '过牌'}`);
+      addLog(room, `${p.name} 掉线，自动${room.currentBet - p.bet > 0 ? "弃牌" : "过牌"}`);
       applyAction(room, p, autoAct(room, p));
       broadcast(room);
       await sleep(300);
@@ -538,41 +530,21 @@ async function runShowdown(room, token){
 }
 
 function distributeShowdown(room){
+  // 记分制：无边池——所有未弃牌玩家比较牌型，赢家平分整个底池
   const alive = room.players.filter(p => !p.out && !p.folded && !p.waiting);
-  const involved = room.players.filter(p => !p.out && p.committed > 0);
-  const levels = [...new Set(alive.map(p => p.committed))].sort((a, b) => a - b);
-  let prev = 0;
-  let potNo = 0;
-  for (const lv of levels) {
-    let amount = 0;
-    for (const p of involved) {
-      amount += Math.max(0, Math.min(p.committed, lv) - Math.min(p.committed, prev));
-    }
-    prev = lv;
-    if (amount <= 0) continue;
-    const eligible = alive.filter(p => p.committed >= lv);
-    if (!eligible.length) continue;
-    potNo++;
-    if (eligible.length === 1) {
-      const w = eligible[0];
-      w.stack += amount;
-      w.wonTotal += amount;
-      addLog(room, `${w.name} 收回未被跟注的 ${amount}`);
-      continue;
-    }
-    const best = Math.max(...eligible.map(p => p.score));
-    const winners = eligible.filter(p => p.score === best);
-    const share = Math.floor(amount / winners.length);
-    let rem = amount - share * winners.length;
-    const label = potNo === 1 ? '底池' : `边池${potNo - 1}`;
-    addLog(room, `🏆 ${label} ${amount} → ${winners.map(w => w.name).join('、')}（${handName(best, room.mode)}）`);
-    for (const w of winners) {
-      const gain = share + (rem > 0 ? 1 : 0);
-      if (rem > 0) rem--;
-      w.stack += gain;
-      w.wonTotal += gain;
-      w.wonThisHand = true;
-    }
+  if (!alive.length) return;
+  const pot = totalCommitted(room);
+  const best = Math.max(...alive.map(p => p.score));
+  const winners = alive.filter(p => p.score === best);
+  const share = Math.floor(pot / winners.length);
+  let rem = pot - share * winners.length;
+  addLog(room, `🏆 底池 ${pot} → ${winners.map(w => w.name).join('、')}（${handName(best, room.mode)}）`);
+  for (const w of winners) {
+    const gain = share + (rem > 0 ? 1 : 0);
+    if (rem > 0) rem--;
+    w.stack += gain;
+    w.wonTotal += gain;
+    w.wonThisHand = true;
   }
 }
 
@@ -583,20 +555,10 @@ function finishHand(room){
   for (const p of room.players) {
     p.bet = 0;
     p.hasActed = false;
-    if (p.stack <= 0) p.out = true;
   }
   for (const p of room.players) p.waiting = false; // 中途加入者下一手开始生效
 
-  const playersWithChips = room.players.filter(p => !p.out);
-  if (playersWithChips.length < 2) {
-    room.state = 'over';
-    room.gameOver = true;
-    const top = room.players.slice().sort((a, b) => b.stack - a.stack)[0];
-    addLog(room, top ? `游戏结束！筹码最多的是 ${top.name}（${top.stack}）` : '游戏结束');
-    broadcast(room);
-    return;
-  }
-  // 打满最大轮数：比赛结束，按记分牌结算
+  // 记分制：没有淘汰——只按轮数判断比赛是否结束
   const totalHands = room.maxRounds > 0 ? room.maxRounds * Math.max(1, room.roundSize) : 0;
   if (totalHands > 0 && room.handNo >= totalHands) {
     room.state = 'over';
@@ -795,7 +757,7 @@ wss.on('connection', (ws, req) => {
     }
     // 正在等他行动 → 立即托管
     if (room.pending && room.pending.seat === p.idx) {
-      addLog(room, `${p.name} 掉线，自动${Math.min(room.currentBet - p.bet, p.stack) > 0 ? '弃牌' : '过牌'}`);
+      addLog(room, `${p.name} 掉线，自动${room.currentBet - p.bet > 0 ? "弃牌" : "过牌"}`);
       room.pending.finish(autoAct(room, p));
     }
     broadcast(room);

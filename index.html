@@ -124,7 +124,7 @@
   <header>
     <h1>♠ 德州扑克 <span class="sub">人机对战</span> ♥</h1>
     <div class="spacer"></div>
-    <span class="blinds">盲注 10 / 20 · 起始筹码 1000</span>
+    <span class="blinds">记分赛 · 盲注 10 / 20 · 初始 10000 分 · 允许欠分</span>
     <label>牌型模式
       <select id="gameMode">
         <option value="standard" selected>长牌 · 标准 52 张</option>
@@ -167,10 +167,13 @@
       <button id="btnRaise" class="raise">加注</button>
     </div>
     <div class="row raise-row" id="raiseRow" style="display:none">
-      <input type="range" id="raiseSlider" step="any" />
-      <button id="btnHalf" class="ghost small">½ 池</button>
-      <button id="btnPot" class="ghost small">1 池</button>
-      <button id="btnAllIn" class="ghost small">全下</button>
+      <span style="font-size:12.5px;color:#9fb3a3">加注到</span>
+      <input type="number" id="raiseInput" step="10" min="10" style="width:96px;background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:9px;padding:9px 6px;font-size:15px;text-align:center" />
+      <button id="b10" class="ghost small">10</button>
+      <button id="b20" class="ghost small">20</button>
+      <button id="b50" class="ghost small">50</button>
+      <button id="b100" class="ghost small">100</button>
+      <button id="btnAllIn" class="danger small">全下</button>
     </div>
     <div class="row" id="nextRow" style="display:none">
       <button id="btnNext" class="primary big">下一手 ▶</button>
@@ -286,7 +289,7 @@ function cardsStr(cards){
 /* ============================================================
    二、游戏状态
    ============================================================ */
-const SB = 10, BB = 20, START_STACK = 1000;
+const SB = 10, BB = 20, START_STACK = 10000, MIN_BET = 10;
 
 const G = {
   players: [],
@@ -355,18 +358,16 @@ function nextActiveIdx(from){
    三、下注逻辑
    ============================================================ */
 function postBlind(p, amt, label){
-  const a = Math.min(amt, p.stack);
-  p.stack -= a;
-  p.bet = a;
-  p.committed = a;
-  if (p.stack === 0) p.allIn = true;
-  addLog(`${p.name} ${label} ${a}`);
+  p.stack -= amt;  // 记分制：分数不足照扣（记负分）
+  p.bet = amt;
+  p.committed = amt;
+  addLog(`${p.name} ${label} ${amt}`);
 }
 
 function collectBets(){
   for (const p of G.players) { p.bet = 0; p.hasActed = false; }
   G.currentBet = 0;
-  G.minRaise = BB;
+  G.minRaise = MIN_BET;
 }
 
 function findNextNeedingAction(start){
@@ -374,14 +375,14 @@ function findNextNeedingAction(start){
   for (let k = 0; k < n; k++) {
     const i = (start + k) % n;
     const p = G.players[i];
-    if (p.out || p.folded || p.allIn || p.stack <= 0) continue;
+    if (p.out || p.folded) continue;
     if (!p.hasActed || p.bet < G.currentBet) return i;
   }
   return -1;
 }
 
 function applyAction(p, act){
-  const toCall = Math.min(G.currentBet - p.bet, p.stack);
+  const toCall = G.currentBet - p.bet; // 记分制：分数不够也照跟（记负分）
 
   if (act.type === 'fold') {
     p.folded = true;
@@ -403,30 +404,25 @@ function applyAction(p, act){
     p.stack -= toCall;
     p.bet += toCall;
     p.committed += toCall;
-    if (p.stack === 0) p.allIn = true;
     p.hasActed = true;
-    addLog(p.allIn ? `${p.name} 全下跟注 ${toCall}` : `${p.name} 跟注 ${toCall}`);
+    addLog(`${p.name} 跟注 ${toCall}${p.stack < 0 ? '（欠分）' : ''}`);
     return;
   }
   if (act.type === 'raise') {
-    let raiseTo = Math.min(Math.round(act.amount), p.bet + p.stack);
-    if (raiseTo <= G.currentBet) { applyAction(p, { type: 'call' }); return; }
+    let raiseTo = Math.max(Math.round(act.amount), G.currentBet + MIN_BET); // 最低投注 10
     const prevBet = G.currentBet;
     const add = raiseTo - p.bet;
-    const inc = raiseTo - prevBet;
     p.stack -= add;
     p.bet = raiseTo;
     p.committed += add;
-    if (p.stack === 0) p.allIn = true;
-    if (inc >= G.minRaise) G.minRaise = inc;
+    G.minRaise = MIN_BET;
     G.currentBet = raiseTo;
     for (const q of G.players) {
       if (q !== p && !q.folded && !q.out) q.hasActed = false;
     }
     p.hasActed = true;
-    if (p.allIn) addLog(`${p.name} 全下 ${raiseTo}`);
-    else if (prevBet === 0) addLog(`${p.name} 下注 ${raiseTo}`);
-    else addLog(`${p.name} 加注到 ${raiseTo}`);
+    if (prevBet === 0) addLog(`${p.name} 下注 ${raiseTo}${p.stack < 0 ? '（欠分）' : ''}`);
+    else addLog(`${p.name} 加注到 ${raiseTo}${p.stack < 0 ? '（欠分）' : ''}`);
     return;
   }
 }
@@ -467,20 +463,19 @@ function estimateEquity(hole, board, nOpp, iters){
 function aiDecide(p){
   const opps = G.players.filter(q => !q.out && !q.folded && q !== p);
   const nOpp = Math.max(1, opps.length);
-  const toCall = Math.min(G.currentBet - p.bet, p.stack);
+  const toCall = G.currentBet - p.bet; // 记分制：分数不够也照跟
   const pot = totalCommitted();
   const iters = G.board.length === 0 ? 120 : 150;
   const eq = estimateEquity(p.hole, G.board, nOpp, iters);
   const base = 1 / (nOpp + 1);
   const ratio = eq / base;
   const rnd = Math.random();
-  const maxTo = p.bet + p.stack;
 
   const tryRaise = (frac) => {
-    if (p.stack <= toCall) return { type: 'call' };
     const potAfter = pot + toCall;
     let target = G.currentBet + Math.max(G.minRaise, Math.round(potAfter * frac / 10) * 10);
-    target = Math.min(target, maxTo);
+    // 电脑不主动欠分：加注上限不超过自己现有分数
+    target = Math.min(target, G.currentBet + Math.max(MIN_BET * 2, Math.max(p.stack, 0)));
     if (target <= G.currentBet) return { type: 'call' };
     return { type: 'raise', amount: target };
   };
@@ -531,7 +526,7 @@ function initGame(oppCount, mode){
   G.board = [];
   G.deck = [];
   G.currentBet = 0;
-  G.minRaise = BB;
+  G.minRaise = MIN_BET;
   G.dealer = Math.floor(Math.random() * G.players.length);
   G.actor = -1;
   G.stage = 'idle';
@@ -561,11 +556,10 @@ async function startHand(){
   G.state = 'playing';
 
   for (const p of G.players) {
-    if (p.stack <= 0) p.out = true;
     p.hole = [];
     p.bet = 0;
     p.committed = 0;
-    p.folded = p.out;
+    p.folded = false;
     p.allIn = false;
     p.hasActed = false;
     p.revealed = false;
@@ -575,14 +569,10 @@ async function startHand(){
     p.handName = '';
   }
 
-  const alive = G.players.filter(p => !p.out);
-  if (alive.length < 2 || G.players[0].out) { endGame(); return; }
-
+  // 记分制：所有人每手都玩，永不淘汰
   G.handNo++;
   // 庄家位轮转
-  let d = G.dealer;
-  do { d = (d + 1) % G.players.length; } while (G.players[d].out);
-  G.dealer = d;
+  G.dealer = (G.dealer + 1) % G.players.length;
 
   // 洗牌
   G.deck = activeDeck().slice();
@@ -592,13 +582,12 @@ async function startHand(){
   }
   // 发底牌
   for (let k = 0; k < 2; k++) {
-    for (const p of G.players) if (!p.out) p.hole.push(G.deck.pop());
+    for (const p of G.players) p.hole.push(G.deck.pop());
   }
 
   // 盲注
-  const activeIdxs = G.players.map((p, i) => i).filter(i => !G.players[i].out);
   let sbIdx, bbIdx;
-  if (activeIdxs.length === 2) {
+  if (G.players.length === 2) {
     sbIdx = G.dealer;
     bbIdx = nextActiveIdx(G.dealer);
   } else {
@@ -609,14 +598,14 @@ async function startHand(){
   postBlind(G.players[sbIdx], SB, '小盲');
   postBlind(G.players[bbIdx], BB, '大盲');
   G.currentBet = Math.max(...G.players.map(p => p.bet));
-  G.minRaise = BB;
+  G.minRaise = MIN_BET;
 
   render();
   await sleep(300);
   if (G.gen !== gen) return;
 
   // 翻牌前：两人时小盲（庄家）先行动，多人时大盲下家先行动
-  const firstPre = activeIdxs.length === 2 ? G.dealer : nextActiveIdx(bbIdx);
+  const firstPre = G.players.length === 2 ? G.dealer : nextActiveIdx(bbIdx);
   await runBetting(firstPre, gen);
   if (G.gen !== gen || G.handEnded) return;
 
@@ -640,7 +629,7 @@ async function startHand(){
 }
 
 function canBet(){
-  return G.players.filter(p => !p.out && !p.folded && !p.allIn && p.stack > 0).length >= 2;
+  return G.players.filter(p => !p.out && !p.folded).length >= 2;
 }
 
 async function runBetting(startCursor, gen){
@@ -681,13 +670,12 @@ async function runBetting(startCursor, gen){
 
 function prepareHumanTurn(){
   const p = G.players[0];
-  const toCall = Math.min(G.currentBet - p.bet, p.stack);
-  const maxTo = p.bet + p.stack;
+  const toCall = G.currentBet - p.bet;
   const pot = totalCommitted();
-  const minTo = Math.min(Math.max(G.currentBet + G.minRaise, BB), maxTo);
+  const minTo = G.currentBet + G.minRaise; // 最低加注 = 当前注 + 10
   let def = G.currentBet + Math.round((pot + toCall) * 0.5 / 10) * 10;
-  def = Math.max(minTo, Math.min(maxTo, def));
-  G.pendingRaiseTo = Math.round(def);
+  def = Math.max(minTo, def);
+  G.pendingRaiseTo = Math.round(def / 10) * 10;
 }
 
 function winByFold(p){
@@ -715,7 +703,9 @@ async function runShowdown(gen){
 }
 
 function distributeShowdown(){
+  // 记分制：无边池——所有未弃牌玩家比较牌型，赢家平分整个底池
   const alive = G.players.filter(p => !p.out && !p.folded);
+  if (!alive.length) return;
   for (const p of alive) {
     p.score = bestHand(p.hole.concat(G.board));
     p.handName = handName(p.score);
@@ -724,45 +714,18 @@ function distributeShowdown(){
     addLog(`${p.name} 亮牌：${cardsStr(p.hole)} → ${p.handName}`);
   }
 
-  const involved = G.players.filter(p => !p.out && p.committed > 0);
-  const levels = [...new Set(alive.map(p => p.committed))].sort((a, b) => a - b);
-  let prev = 0;
-  let potNo = 0;
-
-  for (const lv of levels) {
-    let amount = 0;
-    for (const p of involved) {
-      amount += Math.max(0, Math.min(p.committed, lv) - Math.min(p.committed, prev));
-    }
-    prev = lv;
-    if (amount <= 0) continue;
-
-    const eligible = alive.filter(p => p.committed >= lv);
-    if (!eligible.length) continue;
-    potNo++;
-
-    if (eligible.length === 1) {
-      // 无人跟注的多余筹码退回
-      const w = eligible[0];
-      w.stack += amount;
-      w.wonTotal += amount;
-      addLog(`${w.name} 收回未被跟注的 ${amount}`);
-      continue;
-    }
-
-    const best = Math.max(...eligible.map(p => p.score));
-    const winners = eligible.filter(p => p.score === best);
-    const share = Math.floor(amount / winners.length);
-    let rem = amount - share * winners.length;
-    const label = potNo === 1 ? '底池' : `边池${potNo - 1}`;
-    addLog(`🏆 ${label} ${amount} → ${winners.map(w => w.name).join('、')}（${handName(best)}）`);
-    for (const w of winners) {
-      const gain = share + (rem > 0 ? 1 : 0);
-      if (rem > 0) rem--;
-      w.stack += gain;
-      w.wonTotal += gain;
-      w.wonThisHand = true;
-    }
+  const pot = totalCommitted();
+  const best = Math.max(...alive.map(p => p.score));
+  const winners = alive.filter(p => p.score === best);
+  const share = Math.floor(pot / winners.length);
+  let rem = pot - share * winners.length;
+  addLog(`🏆 底池 ${pot} → ${winners.map(w => w.name).join('、')}（${handName(best)}）`);
+  for (const w of winners) {
+    const gain = share + (rem > 0 ? 1 : 0);
+    if (rem > 0) rem--;
+    w.stack += gain;
+    w.wonTotal += gain;
+    w.wonThisHand = true;
   }
 }
 
@@ -772,11 +735,8 @@ function finishHand(){
   G.actor = -1;
   G.currentBet = 0;
   for (const p of G.players) { p.bet = 0; p.hasActed = false; }
-  for (const p of G.players) if (p.stack <= 0) p.out = true;
 
-  const alive = G.players.filter(p => !p.out);
-  if (alive.length < 2 || G.players[0].out) { endGame(); return; }
-
+  // 记分制：没有淘汰，游戏一直进行（可点“重新开始”重置）
   G.state = 'over';
   G.statusMsg = '';
   render();
@@ -787,8 +747,7 @@ function endGame(){
   G.gameOver = true;
   G.humanTurn = false;
   G.actor = -1;
-  const human = G.players[0];
-  G.statusMsg = human.stack > 0 ? '🎉 你赢下了整张牌桌！' : '💀 你的筹码输光了…';
+  G.statusMsg = '已重置';
   addLog(G.statusMsg);
   render();
 }
@@ -801,7 +760,7 @@ const aiRow = $('aiRow'), boardEl = $('board'), potLabel = $('potLabel'), stageL
       heroCards = $('heroCards'), heroMeta = $('heroMeta'), heroEl = $('heroArea'),
       statusMsg = $('statusMsg'), actionRow = $('actionRow'), raiseRow = $('raiseRow'), nextRow = $('nextRow'),
       btnFold = $('btnFold'), btnCheck = $('btnCheck'), btnCall = $('btnCall'), btnRaise = $('btnRaise'),
-      raiseSlider = $('raiseSlider'), btnHalf = $('btnHalf'), btnPot = $('btnPot'), btnAllIn = $('btnAllIn'),
+      btnAllIn = $('btnAllIn'),
       btnNext = $('btnNext'), btnRestart = $('btnRestart'), oppCountEl = $('oppCount'), logEl = $('log'),
       modeEl = $('gameMode');
 
@@ -843,7 +802,7 @@ function renderSeats(){
     html += `<div class="${cls.join(' ')}">
       <div class="name">${dealer}${p.name} ${tags.join('')}</div>
       <div class="cards">${cards}</div>
-      <div class="stack">${p.out ? '已出局' : `筹码 ${p.stack}`}</div>
+      <div class="stack">${p.out ? '已出局' : `积分 ${p.stack}${p.stack < 0 ? '（欠）' : ''}`}</div>
       ${bet}
     </div>`;
   }
@@ -868,7 +827,7 @@ function renderHero(){
   heroEl.classList.toggle('winner', !!p.wonThisHand);
 
   let html = `<div><b>你</b>${(G.dealer === 0 && !p.out) ? ' <span class="dealer">D</span>' : ''}${(p.out && p.stack <= 0) ? ' · <span style="color:#f1998f">已出局</span>' : ''}</div>`;
-  html += `<div>筹码 <b>${p.stack}</b>${p.bet > 0 ? ` · 下注 <b>${p.bet}</b>` : ''}${p.allIn ? ' · <span style="color:#ff9a8a">全下</span>' : ''}${(p.folded && !p.out) ? ' · 已弃牌' : ''}</div>`;
+  html += `<div>积分 <b>${p.stack}</b>${p.stack < 0 ? ' · <span style="color:#f1998f">欠分</span>' : ''}${p.bet > 0 ? ` · 下注 <b>${p.bet}</b>` : ''}${(p.folded && !p.out) ? ' · 已弃牌' : ''}</div>`;
   if (p.wonThisHand && p.wonTotal > 0) html += `<div style="color:#8ff0b0">赢得 +${p.wonTotal}</div>`;
   if (G.board.length >= 3 && !p.folded && p.hole.length === 2) {
     const sc = bestHand(p.hole.concat(G.board));
@@ -883,11 +842,7 @@ function renderLog(){
 }
 
 function updateRaiseLabel(){
-  const p = G.players[0];
-  const maxTo = p.bet + p.stack;
-  if (G.pendingRaiseTo >= maxTo) btnRaise.textContent = `全下 ${maxTo}`;
-  else if (G.currentBet === 0) btnRaise.textContent = `下注 ${G.pendingRaiseTo}`;
-  else btnRaise.textContent = `加注到 ${G.pendingRaiseTo}`;
+  btnRaise.textContent = `加注到 ${G.pendingRaiseTo}`;
 }
 
 function updateControls(){
@@ -905,27 +860,18 @@ function updateControls(){
   if (G.state === 'playing' && G.humanTurn) {
     statusMsg.textContent = '轮到你行动';
     actionRow.style.display = 'flex';
-    const toCall = Math.min(G.currentBet - human.bet, human.stack);
+    const toCall = G.currentBet - human.bet; // 记分制：分数不够也照跟
     btnFold.style.display = '';
-    btnCheck.style.display = toCall === 0 ? '' : 'none';
+    btnCheck.style.display = toCall <= 0 ? '' : 'none';
     btnCall.style.display = toCall > 0 ? '' : 'none';
-    btnCall.textContent = (toCall >= human.stack && human.stack > 0) ? `全下跟注 ${toCall}` : `跟注 ${toCall}`;
+    btnCall.textContent = `跟注 ${toCall}`;
 
-    const maxTo = human.bet + human.stack;
-    const canRaise = maxTo > G.currentBet && human.stack > 0;
-    if (canRaise) {
-      const minTo = Math.min(Math.max(G.currentBet + G.minRaise, BB), maxTo);
-      raiseSlider.min = minTo;
-      raiseSlider.max = maxTo;
-      G.pendingRaiseTo = Math.round(Math.max(minTo, Math.min(maxTo, G.pendingRaiseTo)));
-      raiseSlider.value = G.pendingRaiseTo;
-      raiseRow.style.display = 'flex';
-      btnRaise.style.display = '';
-      updateRaiseLabel();
-    } else {
-      raiseRow.style.display = 'none';
-      btnRaise.style.display = 'none';
-    }
+    const minTo = G.currentBet + G.minRaise;
+    G.pendingRaiseTo = Math.max(minTo, Math.round((G.pendingRaiseTo || minTo) / 10) * 10);
+    $('raiseInput').value = G.pendingRaiseTo;
+    raiseRow.style.display = 'flex';
+    btnRaise.style.display = '';
+    updateRaiseLabel();
   } else {
     actionRow.style.display = 'none';
     raiseRow.style.display = 'none';
@@ -949,13 +895,10 @@ function humanAct(act){
 }
 
 function setRaiseTarget(t){
-  const p = G.players[0];
-  const toCall = Math.min(G.currentBet - p.bet, p.stack);
-  const maxTo = p.bet + p.stack;
-  const minTo = Math.min(Math.max(G.currentBet + G.minRaise, BB), maxTo);
-  t = Math.max(minTo, Math.min(maxTo, Math.round(t / 10) * 10));
+  const minTo = G.currentBet + G.minRaise;
+  t = Math.max(minTo, Math.round(t / 10) * 10);
   G.pendingRaiseTo = t;
-  raiseSlider.value = t;
+  $('raiseInput').value = t;
   updateRaiseLabel();
 }
 
@@ -965,23 +908,21 @@ function bindEvents(){
   btnCall.addEventListener('click', () => humanAct({ type: 'call' }));
   btnRaise.addEventListener('click', () => humanAct({ type: 'raise', amount: G.pendingRaiseTo }));
 
-  raiseSlider.addEventListener('input', () => {
-    G.pendingRaiseTo = Math.round(+raiseSlider.value);
+  const quickRaise = n => setRaiseTarget(G.currentBet + n);
+  $('b10').addEventListener('click', () => quickRaise(10));
+  $('b20').addEventListener('click', () => quickRaise(20));
+  $('b50').addEventListener('click', () => quickRaise(50));
+  $('b100').addEventListener('click', () => quickRaise(100));
+  $('raiseInput').addEventListener('input', () => {
+    const minTo = G.currentBet + G.minRaise;
+    G.pendingRaiseTo = Math.max(minTo, Math.round((+$('raiseInput').value || minTo) / 10) * 10);
     updateRaiseLabel();
-  });
-  btnHalf.addEventListener('click', () => {
-    const p = G.players[0];
-    const toCall = Math.min(G.currentBet - p.bet, p.stack);
-    setRaiseTarget(G.currentBet + (totalCommitted() + toCall) * 0.5);
-  });
-  btnPot.addEventListener('click', () => {
-    const p = G.players[0];
-    const toCall = Math.min(G.currentBet - p.bet, p.stack);
-    setRaiseTarget(G.currentBet + (totalCommitted() + toCall) * 1.0);
   });
   btnAllIn.addEventListener('click', () => {
     const p = G.players[0];
-    setRaiseTarget(p.bet + p.stack);
+    const allTo = p.bet + p.stack;
+    if (allTo <= G.currentBet) humanAct({ type: 'call' });
+    else setRaiseTarget(allTo);
   });
 
   const restartFromSelectors = () => initGame(+oppCountEl.value, modeEl.value);

@@ -59,7 +59,7 @@ class Bot {
     await sleep(8000); // 等待 8 秒确认不会自动开第 4 手
     assert(bots[0].state.handNo === 3, '比赛结束后不应自动开新手');
     const sum = bots[0].state.players.reduce((a, p) => a + p.stack, 0);
-    assert(sum === 3000, `记分牌总和应守恒 3000，实际 ${sum}`);
+    assert(sum === 30000, `记分牌总和应守恒 30000，实际 ${sum}`);
     if (errors.length) { console.error('失败:\n' + errors.join('\n')); process.exit(1); }
     console.log('轮数结算测试通过 ✅ 1轮=3手，打满自动结算');
     process.exit(0);
