@@ -1,0 +1,10 @@
+# Render.com 部署蓝图：在 Render 里 "New + → Blueprint" 选本仓库即可自动创建
+services:
+  - type: web
+    name: texas-holdem-online
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    autoDeploy: true   # 每次 git push 自动重新部署
