@@ -196,7 +196,7 @@ const CAT_NAMES = {
   // 标准长牌：顺子 < 同花 < 葫芦 < 四条
   standard: ['高牌', '一对', '两对', '三条', '顺子', '同花', '葫芦', '四条', '同花顺'],
   // 短牌（6+）：同花 > 葫芦，三条 > 顺子
-  short:    ['高牌', '一对', '两对', '顺子', '三条', '葫芦', '同花', '四条', '同花顺'],
+  short:    ['高牌', '一对', '两对', '三条', '顺子', '葫芦', '同花', '四条', '同花顺'], // 自定义规则：顺子 > 三条
 };
 let MODE = 'standard'; // 'standard' 长牌 52 张 / 'short' 短牌 36 张
 const STAGE_NAMES = { preflop:'翻牌前', flop:'翻牌', turn:'转牌', river:'河牌', showdown:'摊牌' };
@@ -246,7 +246,7 @@ function score5(cs){
 
   // 牌型对应到“比较权重”编号（0~8）
   const V = shortDeck
-    ? { trips: 4, straight: 3, flush: 6, fh: 5 }
+    ? { trips: 3, straight: 4, flush: 6, fh: 5 } // 自定义规则：顺子 > 三条
     : { trips: 3, straight: 4, flush: 5, fh: 6 };
 
   if (gr[0][1] === 4) return pack5(7, gr[0][0], gr[1][0]);

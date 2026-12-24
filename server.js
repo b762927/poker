@@ -18,7 +18,7 @@ const MAX_PLAYERS = 6;
 /* ============ 牌型评估（与客户端同一套规则） ============ */
 const CAT_NAMES = {
   standard: ['高牌', '一对', '两对', '三条', '顺子', '同花', '葫芦', '四条', '同花顺'],
-  short:    ['高牌', '一对', '两对', '顺子', '三条', '葫芦', '同花', '四条', '同花顺'],
+  short:    ['高牌', '一对', '两对', '三条', '顺子', '葫芦', '同花', '四条', '同花顺'], // 自定义规则：顺子 > 三条
 };
 function pack5(cat, a = 0, b = 0, c = 0, d = 0, e = 0){
   return ((((cat * 15 + a) * 15 + b) * 15 + c) * 15 + d) * 15 + e;
@@ -47,7 +47,7 @@ function score5(cs, mode){
   }
   gr.sort((a, b) => b[1] - a[1] || b[0] - a[0]);
 
-  const V = shortDeck ? { trips: 4, straight: 3, flush: 6, fh: 5 }
+  const V = shortDeck ? { trips: 3, straight: 4, flush: 6, fh: 5 } // 自定义规则：顺子 > 三条
                       : { trips: 3, straight: 4, flush: 5, fh: 6 };
   if (gr[0][1] === 4) return pack5(7, gr[0][0], gr[1][0]);
   if (gr[0][1] === 3 && gr[1][1] === 2) return pack5(V.fh, gr[0][0], gr[1][0]);
