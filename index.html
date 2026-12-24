@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>德州扑克 · 人机对战</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(circle at 50% -10%, #22352b 0%, #101613 60%, #0a0d0b 100%);
+    color:#e8e4d8;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:14px 16px 40px}
+  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  h1{font-size:19px;margin:0;font-weight:700;letter-spacing:.5px;color:#f3e9c8}
+  h1 .sub{font-size:13px;color:#9fb3a3;font-weight:500;letter-spacing:2px}
+  header .spacer{flex:1}
+  .blinds{font-size:12px;color:#9fb3a3}
+  header label{font-size:13px;color:#b9c4b6;display:flex;align-items:center;gap:6px}
+  select{background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:7px;padding:5px 8px;font-size:13px}
+  button{font-family:inherit;font-size:14px;border:none;border-radius:9px;padding:10px 16px;font-weight:600;cursor:pointer;color:#fff;
+    transition:transform .05s, filter .15s, opacity .15s}
+  button:hover{filter:brightness(1.1)}
+  button:active{transform:translateY(1px)}
+  .ghost{background:#243129;color:#cfe0d2;border:1px solid #3a4a3e;padding:6px 12px;font-size:13px}
+  .primary{background:linear-gradient(#3fa96a,#2c8a53)}
+  .danger{background:linear-gradient(#c4574f,#a53e37)}
+  .raise{background:linear-gradient(#e0a53a,#c98a22);color:#20180a}
+  .small{padding:6px 12px;font-size:12.5px}
+  .big{padding:11px 26px;font-size:15px}
+
+  .table{
+    position:relative;
+    background:radial-gradient(ellipse at 50% 45%, #2e8058 0%, #256647 45%, #1b4c34 100%);
+    border:10px solid #4b3220;
+    border-radius:150px;
+    box-shadow:0 0 0 3px #2a1b0f, inset 0 0 70px rgba(0,0,0,.5), 0 16px 40px rgba(0,0,0,.55);
+    padding:18px 34px 20px;
+    display:flex;flex-direction:column;gap:6px;
+    min-height:470px;
+  }
+  .ai-row{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;min-height:148px;align-items:flex-start;padding-top:6px}
+  .seat{
+    position:relative;width:150px;padding:8px 10px 10px;border-radius:13px;text-align:center;
+    background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.10);
+    transition:box-shadow .2s, opacity .2s, border-color .2s;
+  }
+  .seat.out{opacity:.35}
+  .seat.folded{opacity:.5}
+  .seat.active{border-color:#ffd257;box-shadow:0 0 0 2px rgba(255,210,87,.8),0 0 22px rgba(255,210,87,.45)}
+  .seat.winner{border-color:#6fe39a;box-shadow:0 0 0 2px rgba(111,227,154,.85),0 0 22px rgba(111,227,154,.45)}
+  .seat .name{font-size:13.5px;font-weight:700;display:flex;justify-content:center;align-items:center;gap:5px;flex-wrap:wrap;min-height:20px}
+  .seat .cards{display:flex;justify-content:center;gap:5px;margin:6px 0 5px;min-height:68px}
+  .seat .stack{font-size:12px;color:#d6e8c9}
+  .seat .bet-pill{position:absolute;left:50%;bottom:-12px;transform:translateX(-50%);background:#1b1206;color:#ffd257;
+    border:1px solid #6b4d17;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
+  .dealer{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;
+    background:#f5f1e3;color:#1d1d1d;font-size:11px;font-weight:800;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+  .tag{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;vertical-align:middle}
+  .tag.allin{background:#8a2f2a;color:#ffe1dd}
+  .tag.hand{background:#20344a;color:#bfdcf7;font-weight:600}
+  .tag.win{background:#1f6b41;color:#d9ffe7}
+
+  .middle{display:flex;flex-direction:column;align-items:center;gap:8px;margin:4px 0;flex:1;justify-content:center}
+  .pot-row{display:flex;align-items:center;gap:10px}
+  .pot{background:rgba(0,0,0,.35);border:1px solid rgba(255,215,87,.35);color:#ffd257;font-weight:700;font-size:14px;padding:4px 14px;border-radius:999px}
+  .stage{font-size:11.5px;color:#cfe3d2;letter-spacing:2px;opacity:.85}
+  .cards{display:flex;gap:8px;justify-content:center}
+
+  .card{
+    position:relative;width:48px;height:68px;border-radius:7px;background:linear-gradient(#ffffff,#f2f0e6);
+    color:#1b1b1b;box-shadow:0 3px 8px rgba(0,0,0,.45);flex:none;
+    display:flex;align-items:center;justify-content:center;user-select:none;
+  }
+  .card.lg{width:62px;height:88px;border-radius:9px}
+  .card.red{color:#cf2038}
+  .card .corner{position:absolute;top:3px;left:5px;font-size:12px;font-weight:800;line-height:1.05;text-align:center}
+  .card.lg .corner{font-size:14px;top:4px;left:6px}
+  .card .big{font-size:24px;font-weight:700;line-height:1}
+  .card.lg .big{font-size:32px}
+  .card.back{background:repeating-linear-gradient(45deg,#26457c 0 7px,#33599b 7px 14px);border:3px solid #e9e6d8}
+  .card.back::after{content:'';position:absolute;inset:6px;border:1.5px solid rgba(255,255,255,.45);border-radius:4px}
+  .card.placeholder{background:rgba(255,255,255,.07);border:1.5px dashed rgba(255,255,255,.25);box-shadow:none}
+
+  .hero{
+    display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;
+    background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.10);
+    border-radius:14px;padding:10px 18px;margin-top:2px;transition:box-shadow .2s, border-color .2s;
+  }
+  .hero.active{border-color:#ffd257;box-shadow:0 0 0 2px rgba(255,210,87,.8),0 0 22px rgba(255,210,87,.45)}
+  .hero.winner{border-color:#6fe39a;box-shadow:0 0 0 2px rgba(111,227,154,.85),0 0 22px rgba(111,227,154,.45)}
+  .hero-meta{font-size:13.5px;line-height:1.55;min-width:170px}
+  .hero-meta .hand-hint{font-size:12.5px;color:#ffe9a8;margin-top:4px}
+  .hero-meta b{font-size:15px}
+
+  .controls{margin-top:14px;display:flex;flex-direction:column;gap:10px;align-items:center}
+  .status{min-height:20px;font-size:13.5px;color:#cfe0d2;text-align:center}
+  .row{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+  .raise-row{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);padding:8px 14px;border-radius:12px}
+  input[type=range]{width:210px;accent-color:#e0a53a;cursor:pointer}
+
+  .log{
+    margin-top:14px;height:118px;overflow-y:auto;font-size:12.5px;line-height:1.75;color:#b9c7ba;
+    background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 14px;
+  }
+  .log div{border-bottom:1px dashed rgba(255,255,255,.05);padding:1px 0}
+
+  @media (max-width:640px){
+    .table{border-radius:70px;padding:14px 14px 16px}
+    .seat{width:138px}
+    .card{width:40px;height:58px}
+    .card.lg{width:52px;height:74px}
+    .card .big{font-size:20px}
+    .card.lg .big{font-size:26px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>♠ 德州扑克 <span class="sub">人机对战</span> ♥</h1>
+    <div class="spacer"></div>
+    <span class="blinds">盲注 10 / 20 · 起始筹码 1000</span>
+    <label>牌型模式
+      <select id="gameMode">
+        <option value="standard" selected>长牌 · 标准 52 张</option>
+        <option value="short">短牌 · 36 张（6+）</option>
+      </select>
+    </label>
+    <label>电脑数量
+      <select id="oppCount">
+        <option value="1">1 个</option>
+        <option value="2" selected>2 个</option>
+        <option value="3">3 个</option>
+        <option value="4">4 个</option>
+        <option value="5">5 个</option>
+      </select>
+    </label>
+    <button id="btnRestart" class="ghost">↻ 重新开始</button>
+  </header>
+
+  <div class="table" id="tableEl">
+    <div class="ai-row" id="aiRow"></div>
+    <div class="middle">
+      <div class="pot-row">
+        <span class="pot" id="potLabel">底池 0</span>
+        <span class="stage" id="stageLabel"></span>
+      </div>
+      <div class="cards" id="board"></div>
+    </div>
+    <div class="hero" id="heroArea">
+      <div class="cards" id="heroCards"></div>
+      <div class="hero-meta" id="heroMeta"></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="status" id="statusMsg"></div>
+    <div class="row" id="actionRow" style="display:none">
+      <button id="btnFold" class="danger">弃牌</button>
+      <button id="btnCheck" class="primary">过牌</button>
+      <button id="btnCall" class="primary">跟注</button>
+      <button id="btnRaise" class="raise">加注</button>
+    </div>
+    <div class="row raise-row" id="raiseRow" style="display:none">
+      <input type="range" id="raiseSlider" step="any" />
+      <button id="btnHalf" class="ghost small">½ 池</button>
+      <button id="btnPot" class="ghost small">1 池</button>
+      <button id="btnAllIn" class="ghost small">全下</button>
+    </div>
+    <div class="row" id="nextRow" style="display:none">
+      <button id="btnNext" class="primary big">下一手 ▶</button>
+    </div>
+  </div>
+
+  <div class="log" id="log"></div>
+</div>
+
+<script>
+'use strict';
+
+/* ============================================================
+   一、牌与牌型评估
+   ============================================================ */
+const SUITS = ['♠', '♥', '♦', '♣'];
+const SUIT_IS_RED = [false, true, true, false];
+const RANK_LABEL = { 2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A' };
+const CAT_NAMES = {
+  // 标准长牌：顺子 < 同花 < 葫芦 < 四条
+  standard: ['高牌', '一对', '两对', '三条', '顺子', '同花', '葫芦', '四条', '同花顺'],
+  // 短牌（6+）：同花 > 葫芦，三条 > 顺子
+  short:    ['高牌', '一对', '两对', '顺子', '三条', '葫芦', '同花', '四条', '同花顺'],
+};
+let MODE = 'standard'; // 'standard' 长牌 52 张 / 'short' 短牌 36 张
+const STAGE_NAMES = { preflop:'翻牌前', flop:'翻牌', turn:'转牌', river:'河牌', showdown:'摊牌' };
+
+const CARDS = [];
+for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) CARDS.push({ r, s, id: s * 13 + (r - 2) });
+
+// 当前模式使用的牌堆：短牌去掉 2~5，只剩 6~A 共 36 张
+function activeDeck(){
+  return MODE === 'short' ? CARDS.filter(c => c.r >= 6) : CARDS;
+}
+
+// 7 选 5 / 6 选 5 的组合索引
+const C5 = [];
+for (let a = 0; a < 7; a++) for (let b = a + 1; b < 7; b++) for (let c = b + 1; c < 7; c++)
+  for (let d = c + 1; d < 7; d++) for (let e = d + 1; e < 7; e++) C5.push([a, b, c, d, e]);
+const C6 = [[1,2,3,4,5],[0,2,3,4,5],[0,1,3,4,5],[0,1,2,4,5],[0,1,2,3,5],[0,1,2,3,4]];
+
+function pack5(cat, a = 0, b = 0, c = 0, d = 0, e = 0){
+  return ((((cat * 15 + a) * 15 + b) * 15 + c) * 15 + d) * 15 + e;
+}
+
+// 评估 5 张牌，返回可直接比较大小的整数（大小顺序随 MODE 变化）
+function score5(cs){
+  const rs = [cs[0].r, cs[1].r, cs[2].r, cs[3].r, cs[4].r].sort((x, y) => y - x);
+  const s0 = cs[0].s;
+  const flush = cs[1].s === s0 && cs[2].s === s0 && cs[3].s === s0 && cs[4].s === s0;
+  const shortDeck = MODE === 'short';
+  let straight = 0;
+  if (rs[0] - rs[4] === 4 && rs[0] !== rs[1] && rs[1] !== rs[2] && rs[2] !== rs[3] && rs[3] !== rs[4]) {
+    straight = rs[0];
+  } else if (!shortDeck && rs[0] === 14 && rs[1] === 5 && rs[2] === 4 && rs[3] === 3 && rs[4] === 2) {
+    straight = 5; // 长牌：A-2-3-4-5 小顺子
+  } else if (shortDeck && rs[0] === 14 && rs[1] === 9 && rs[2] === 8 && rs[3] === 7 && rs[4] === 6) {
+    straight = 9; // 短牌：A-6-7-8-9 小顺子
+  }
+  if (flush && straight) return pack5(8, straight);
+
+  const gr = [];
+  for (let i = 0; i < 5; ) {
+    let j = i + 1;
+    while (j < 5 && rs[j] === rs[i]) j++;
+    gr.push([rs[i], j - i]);
+    i = j;
+  }
+  gr.sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+
+  // 牌型对应到“比较权重”编号（0~8）
+  const V = shortDeck
+    ? { trips: 4, straight: 3, flush: 6, fh: 5 }
+    : { trips: 3, straight: 4, flush: 5, fh: 6 };
+
+  if (gr[0][1] === 4) return pack5(7, gr[0][0], gr[1][0]);
+  if (gr[0][1] === 3 && gr[1][1] === 2) return pack5(V.fh, gr[0][0], gr[1][0]);
+  if (flush) return pack5(V.flush, rs[0], rs[1], rs[2], rs[3], rs[4]);
+  if (straight) return pack5(V.straight, straight);
+  if (gr[0][1] === 3) return pack5(V.trips, gr[0][0], gr[1][0], gr[2][0]);
+  if (gr[0][1] === 2 && gr[1][1] === 2) return pack5(2, gr[0][0], gr[1][0], gr[2][0]);
+  if (gr[0][1] === 2) return pack5(1, gr[0][0], gr[1][0], gr[2][0], gr[3][0]);
+  return pack5(0, rs[0], rs[1], rs[2], rs[3], rs[4]);
+}
+
+// 从 5 / 6 / 7 张牌里挑出最好的 5 张
+function bestHand(cards){
+  const n = cards.length;
+  if (n === 5) return score5(cards);
+  const list = n === 7 ? C5 : C6;
+  let best = -1;
+  for (let i = 0; i < list.length; i++) {
+    const k = list[i];
+    const sc = score5([cards[k[0]], cards[k[1]], cards[k[2]], cards[k[3]], cards[k[4]]]);
+    if (sc > best) best = sc;
+  }
+  return best;
+}
+
+function handName(score){
+  const cat = Math.floor(score / 759375);
+  if (cat === 8) {
+    const high = Math.floor(score / 50625) % 15;
+    return high === 14 ? '皇家同花顺' : '同花顺';
+  }
+  return CAT_NAMES[MODE][cat] || '';
+}
+
+function cardsStr(cards){
+  return cards.map(c => RANK_LABEL[c.r] + SUITS[c.s]).join(' ');
+}
+
+/* ============================================================
+   二、游戏状态
+   ============================================================ */
+const SB = 10, BB = 20, START_STACK = 1000;
+
+const G = {
+  players: [],
+  deck: [],
+  board: [],
+  currentBet: 0,
+  minRaise: BB,
+  dealer: -1,
+  actor: -1,
+  stage: 'idle',
+  state: 'idle',          // idle / playing / over
+  handNo: 0,
+  handEnded: false,
+  humanTurn: false,
+  pendingRaiseTo: 0,
+  gen: 0,
+  gameOver: false,
+  statusMsg: '',
+  log: [],
+};
+
+let humanResolve = null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function makePlayer(name, isHuman, idx){
+  return {
+    name, isHuman, idx,
+    stack: START_STACK,
+    hole: [],
+    bet: 0,
+    committed: 0,
+    folded: false,
+    allIn: false,
+    hasActed: false,
+    out: false,
+    revealed: false,
+    wonThisHand: false,
+    wonTotal: 0,
+    score: 0,
+    handName: '',
+  };
+}
+
+function totalCommitted(){
+  let s = 0;
+  for (const p of G.players) s += p.committed;
+  return s;
+}
+
+function addLog(text){
+  G.log.push(text);
+  if (G.log.length > 250) G.log.shift();
+}
+
+function nextActiveIdx(from){
+  const n = G.players.length;
+  let i = from;
+  for (let k = 0; k < n; k++) {
+    i = (i + 1) % n;
+    if (!G.players[i].out) return i;
+  }
+  return -1;
+}
+
+/* ============================================================
+   三、下注逻辑
+   ============================================================ */
+function postBlind(p, amt, label){
+  const a = Math.min(amt, p.stack);
+  p.stack -= a;
+  p.bet = a;
+  p.committed = a;
+  if (p.stack === 0) p.allIn = true;
+  addLog(`${p.name} ${label} ${a}`);
+}
+
+function collectBets(){
+  for (const p of G.players) { p.bet = 0; p.hasActed = false; }
+  G.currentBet = 0;
+  G.minRaise = BB;
+}
+
+function findNextNeedingAction(start){
+  const n = G.players.length;
+  for (let k = 0; k < n; k++) {
+    const i = (start + k) % n;
+    const p = G.players[i];
+    if (p.out || p.folded || p.allIn || p.stack <= 0) continue;
+    if (!p.hasActed || p.bet < G.currentBet) return i;
+  }
+  return -1;
+}
+
+function applyAction(p, act){
+  const toCall = Math.min(G.currentBet - p.bet, p.stack);
+
+  if (act.type === 'fold') {
+    p.folded = true;
+    p.hasActed = true;
+    addLog(`${p.name} 弃牌`);
+    return;
+  }
+  if (act.type === 'check') {
+    p.hasActed = true;
+    addLog(`${p.name} 过牌`);
+    return;
+  }
+  if (act.type === 'call') {
+    if (toCall <= 0) {
+      p.hasActed = true;
+      addLog(`${p.name} 过牌`);
+      return;
+    }
+    p.stack -= toCall;
+    p.bet += toCall;
+    p.committed += toCall;
+    if (p.stack === 0) p.allIn = true;
+    p.hasActed = true;
+    addLog(p.allIn ? `${p.name} 全下跟注 ${toCall}` : `${p.name} 跟注 ${toCall}`);
+    return;
+  }
+  if (act.type === 'raise') {
+    let raiseTo = Math.min(Math.round(act.amount), p.bet + p.stack);
+    if (raiseTo <= G.currentBet) { applyAction(p, { type: 'call' }); return; }
+    const prevBet = G.currentBet;
+    const add = raiseTo - p.bet;
+    const inc = raiseTo - prevBet;
+    p.stack -= add;
+    p.bet = raiseTo;
+    p.committed += add;
+    if (p.stack === 0) p.allIn = true;
+    if (inc >= G.minRaise) G.minRaise = inc;
+    G.currentBet = raiseTo;
+    for (const q of G.players) {
+      if (q !== p && !q.folded && !q.out) q.hasActed = false;
+    }
+    p.hasActed = true;
+    if (p.allIn) addLog(`${p.name} 全下 ${raiseTo}`);
+    else if (prevBet === 0) addLog(`${p.name} 下注 ${raiseTo}`);
+    else addLog(`${p.name} 加注到 ${raiseTo}`);
+    return;
+  }
+}
+
+/* ---- 电脑 AI：蒙特卡洛胜率估算 ---- */
+function estimateEquity(hole, board, nOpp, iters){
+  const dead = new Set();
+  for (const c of hole) dead.add(c.id);
+  for (const c of board) dead.add(c.id);
+  const pool = [];
+  for (const c of activeDeck()) if (!dead.has(c.id)) pool.push(c);
+
+  const need = 5 - board.length;
+  const draw = need + nOpp * 2;
+  let total = 0;
+
+  for (let it = 0; it < iters; it++) {
+    for (let i = 0; i < draw; i++) {
+      const j = i + Math.floor(Math.random() * (pool.length - i));
+      const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+    }
+    const b = board.slice();
+    for (let i = 0; i < need; i++) b.push(pool[i]);
+    const my = bestHand(hole.concat(b));
+
+    let tie = 1, lose = false;
+    for (let o = 0; o < nOpp; o++) {
+      const oh = [pool[need + o * 2], pool[need + o * 2 + 1]];
+      const sc = bestHand(oh.concat(b));
+      if (sc > my) { lose = true; break; }
+      if (sc === my) tie++;
+    }
+    if (!lose) total += 1 / tie;
+  }
+  return total / iters;
+}
+
+function aiDecide(p){
+  const opps = G.players.filter(q => !q.out && !q.folded && q !== p);
+  const nOpp = Math.max(1, opps.length);
+  const toCall = Math.min(G.currentBet - p.bet, p.stack);
+  const pot = totalCommitted();
+  const iters = G.board.length === 0 ? 120 : 150;
+  const eq = estimateEquity(p.hole, G.board, nOpp, iters);
+  const base = 1 / (nOpp + 1);
+  const ratio = eq / base;
+  const rnd = Math.random();
+  const maxTo = p.bet + p.stack;
+
+  const tryRaise = (frac) => {
+    if (p.stack <= toCall) return { type: 'call' };
+    const potAfter = pot + toCall;
+    let target = G.currentBet + Math.max(G.minRaise, Math.round(potAfter * frac / 10) * 10);
+    target = Math.min(target, maxTo);
+    if (target <= G.currentBet) return { type: 'call' };
+    return { type: 'raise', amount: target };
+  };
+
+  // ---------- 翻牌前 ----------
+  if (G.board.length === 0) {
+    if (toCall === 0) {
+      if (ratio >= 1.55 && rnd < 0.9) return tryRaise(0.6);
+      if (ratio >= 1.2 && rnd < 0.6) return tryRaise(0.45);
+      if (ratio < 0.8 && rnd < 0.12) return tryRaise(0.45);
+      return { type: 'check' };
+    }
+    const potOdds = toCall / (pot + toCall);
+    const need = potOdds + 0.02;
+    if (eq >= need && ratio >= 1.45 && rnd < 0.65) return tryRaise(0.6);
+    if (eq >= need - 0.02) return { type: 'call' };
+    if (toCall <= BB && rnd < 0.35) return { type: 'call' };
+    return { type: 'fold' };
+  }
+
+  // ---------- 翻牌后 ----------
+  if (toCall === 0) {
+    if (ratio >= 1.7 && rnd < 0.9) return tryRaise(0.65);
+    if (ratio >= 1.25 && rnd < 0.65) return tryRaise(0.5);
+    if (ratio < 0.8 && rnd < 0.12) return tryRaise(0.45); // 诈唬
+    return { type: 'check' };
+  }
+  const potOdds = toCall / (pot + toCall);
+  const need = potOdds + 0.02;
+  if (ratio >= 1.5 && eq >= need + 0.05 && rnd < 0.7) return tryRaise(0.7);
+  if (eq >= need) return { type: 'call' };
+  if (toCall <= BB && rnd < 0.25) return { type: 'call' };
+  if (rnd < 0.05 && p.stack > toCall * 3) return tryRaise(0.6); // 诈唬加注
+  return { type: 'fold' };
+}
+
+/* ============================================================
+   四、一手牌的流程
+   ============================================================ */
+function initGame(oppCount, mode){
+  if (humanResolve) { const r = humanResolve; humanResolve = null; r(); }
+  G.gen++;
+  MODE = mode === 'short' ? 'short' : 'standard';
+  oppCount = Math.max(1, Math.min(5, oppCount || 2));
+  const names = ['电脑A', '电脑B', '电脑C', '电脑D', '电脑E'];
+  G.players = [makePlayer('你', true, 0)];
+  for (let i = 0; i < oppCount; i++) G.players.push(makePlayer(names[i], false, i + 1));
+  G.board = [];
+  G.deck = [];
+  G.currentBet = 0;
+  G.minRaise = BB;
+  G.dealer = Math.floor(Math.random() * G.players.length);
+  G.actor = -1;
+  G.stage = 'idle';
+  G.state = 'idle';
+  G.handNo = 0;
+  G.handEnded = false;
+  G.humanTurn = false;
+  G.gameOver = false;
+  G.statusMsg = '';
+  G.log = [];
+  const modeDesc = MODE === 'short'
+    ? '短牌模式（36 张：去掉 2~5；同花 > 葫芦，三条 > 顺子，A-6-7-8-9 也算顺子）'
+    : '长牌标准模式（52 张）';
+  addLog(`新游戏开始！${modeDesc}，每人 ${START_STACK} 筹码，盲注 ${SB}/${BB}`);
+  render();
+  startHand();
+}
+
+async function startHand(){
+  const gen = ++G.gen;
+  G.handEnded = false;
+  G.humanTurn = false;
+  G.statusMsg = '';
+  G.board = [];
+  G.actor = -1;
+  G.stage = 'preflop';
+  G.state = 'playing';
+
+  for (const p of G.players) {
+    if (p.stack <= 0) p.out = true;
+    p.hole = [];
+    p.bet = 0;
+    p.committed = 0;
+    p.folded = p.out;
+    p.allIn = false;
+    p.hasActed = false;
+    p.revealed = false;
+    p.wonThisHand = false;
+    p.wonTotal = 0;
+    p.score = 0;
+    p.handName = '';
+  }
+
+  const alive = G.players.filter(p => !p.out);
+  if (alive.length < 2 || G.players[0].out) { endGame(); return; }
+
+  G.handNo++;
+  // 庄家位轮转
+  let d = G.dealer;
+  do { d = (d + 1) % G.players.length; } while (G.players[d].out);
+  G.dealer = d;
+
+  // 洗牌
+  G.deck = activeDeck().slice();
+  for (let i = G.deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = G.deck[i]; G.deck[i] = G.deck[j]; G.deck[j] = t;
+  }
+  // 发底牌
+  for (let k = 0; k < 2; k++) {
+    for (const p of G.players) if (!p.out) p.hole.push(G.deck.pop());
+  }
+
+  // 盲注
+  const activeIdxs = G.players.map((p, i) => i).filter(i => !G.players[i].out);
+  let sbIdx, bbIdx;
+  if (activeIdxs.length === 2) {
+    sbIdx = G.dealer;
+    bbIdx = nextActiveIdx(G.dealer);
+  } else {
+    sbIdx = nextActiveIdx(G.dealer);
+    bbIdx = nextActiveIdx(sbIdx);
+  }
+  addLog(`—— 第 ${G.handNo} 手 ——`);
+  postBlind(G.players[sbIdx], SB, '小盲');
+  postBlind(G.players[bbIdx], BB, '大盲');
+  G.currentBet = Math.max(...G.players.map(p => p.bet));
+  G.minRaise = BB;
+
+  render();
+  await sleep(300);
+  if (G.gen !== gen) return;
+
+  // 翻牌前：两人时小盲（庄家）先行动，多人时大盲下家先行动
+  const firstPre = activeIdxs.length === 2 ? G.dealer : nextActiveIdx(bbIdx);
+  await runBetting(firstPre, gen);
+  if (G.gen !== gen || G.handEnded) return;
+
+  // 翻牌 / 转牌 / 河牌
+  const streets = [['flop', 3], ['turn', 1], ['river', 1]];
+  for (const [st, cnt] of streets) {
+    collectBets();
+    G.stage = st;
+    for (let i = 0; i < cnt; i++) G.board.push(G.deck.pop());
+    addLog(`${STAGE_NAMES[st]}：${cardsStr(G.board)}`);
+    render();
+    await sleep(650);
+    if (G.gen !== gen || G.handEnded) return;
+    if (canBet()) {
+      await runBetting((G.dealer + 1) % G.players.length, gen);
+      if (G.gen !== gen || G.handEnded) return;
+    }
+  }
+
+  await runShowdown(gen);
+}
+
+function canBet(){
+  return G.players.filter(p => !p.out && !p.folded && !p.allIn && p.stack > 0).length >= 2;
+}
+
+async function runBetting(startCursor, gen){
+  let cursor = startCursor;
+  while (true) {
+    if (G.gen !== gen) return;
+    const alive = G.players.filter(p => !p.out && !p.folded);
+    if (alive.length <= 1) { winByFold(alive[0]); return; }
+
+    const idx = findNextNeedingAction(cursor);
+    if (idx === -1) return;
+    cursor = (idx + 1) % G.players.length;
+    G.actor = idx;
+    const p = G.players[idx];
+
+    if (p.isHuman) {
+      prepareHumanTurn();
+      G.statusMsg = '轮到你行动';
+      G.humanTurn = true;
+      render();
+      await new Promise(res => { humanResolve = res; });
+      if (G.gen !== gen) return;
+      if (G.handEnded) return;
+    } else {
+      G.statusMsg = `${p.name} 行动中…`;
+      render();
+      await sleep(550 + Math.random() * 450);
+      if (G.gen !== gen) return;
+      const act = aiDecide(p);
+      applyAction(p, act);
+      render();
+      await sleep(260);
+      if (G.gen !== gen) return;
+      if (G.handEnded) return;
+    }
+  }
+}
+
+function prepareHumanTurn(){
+  const p = G.players[0];
+  const toCall = Math.min(G.currentBet - p.bet, p.stack);
+  const maxTo = p.bet + p.stack;
+  const pot = totalCommitted();
+  const minTo = Math.min(Math.max(G.currentBet + G.minRaise, BB), maxTo);
+  let def = G.currentBet + Math.round((pot + toCall) * 0.5 / 10) * 10;
+  def = Math.max(minTo, Math.min(maxTo, def));
+  G.pendingRaiseTo = Math.round(def);
+}
+
+function winByFold(p){
+  if (!p) { finishHand(); return; }
+  const pot = totalCommitted();
+  p.stack += pot;
+  p.wonTotal = pot;
+  p.wonThisHand = true;
+  addLog(`🏆 ${p.name} 赢得底池 ${pot}（其他人弃牌）`);
+  finishHand();
+}
+
+async function runShowdown(gen){
+  G.stage = 'showdown';
+  G.actor = -1;
+  G.statusMsg = '摊牌！';
+  for (const p of G.players) {
+    if (!p.out && !p.folded) p.revealed = true;
+  }
+  render();
+  await sleep(1000);
+  if (G.gen !== gen) return;
+  distributeShowdown();
+  finishHand();
+}
+
+function distributeShowdown(){
+  const alive = G.players.filter(p => !p.out && !p.folded);
+  for (const p of alive) {
+    p.score = bestHand(p.hole.concat(G.board));
+    p.handName = handName(p.score);
+  }
+  for (const p of alive) {
+    addLog(`${p.name} 亮牌：${cardsStr(p.hole)} → ${p.handName}`);
+  }
+
+  const involved = G.players.filter(p => !p.out && p.committed > 0);
+  const levels = [...new Set(alive.map(p => p.committed))].sort((a, b) => a - b);
+  let prev = 0;
+  let potNo = 0;
+
+  for (const lv of levels) {
+    let amount = 0;
+    for (const p of involved) {
+      amount += Math.max(0, Math.min(p.committed, lv) - Math.min(p.committed, prev));
+    }
+    prev = lv;
+    if (amount <= 0) continue;
+
+    const eligible = alive.filter(p => p.committed >= lv);
+    if (!eligible.length) continue;
+    potNo++;
+
+    if (eligible.length === 1) {
+      // 无人跟注的多余筹码退回
+      const w = eligible[0];
+      w.stack += amount;
+      w.wonTotal += amount;
+      addLog(`${w.name} 收回未被跟注的 ${amount}`);
+      continue;
+    }
+
+    const best = Math.max(...eligible.map(p => p.score));
+    const winners = eligible.filter(p => p.score === best);
+    const share = Math.floor(amount / winners.length);
+    let rem = amount - share * winners.length;
+    const label = potNo === 1 ? '底池' : `边池${potNo - 1}`;
+    addLog(`🏆 ${label} ${amount} → ${winners.map(w => w.name).join('、')}（${handName(best)}）`);
+    for (const w of winners) {
+      const gain = share + (rem > 0 ? 1 : 0);
+      if (rem > 0) rem--;
+      w.stack += gain;
+      w.wonTotal += gain;
+      w.wonThisHand = true;
+    }
+  }
+}
+
+function finishHand(){
+  G.handEnded = true;
+  G.humanTurn = false;
+  G.actor = -1;
+  G.currentBet = 0;
+  for (const p of G.players) { p.bet = 0; p.hasActed = false; }
+  for (const p of G.players) if (p.stack <= 0) p.out = true;
+
+  const alive = G.players.filter(p => !p.out);
+  if (alive.length < 2 || G.players[0].out) { endGame(); return; }
+
+  G.state = 'over';
+  G.statusMsg = '';
+  render();
+}
+
+function endGame(){
+  G.state = 'over';
+  G.gameOver = true;
+  G.humanTurn = false;
+  G.actor = -1;
+  const human = G.players[0];
+  G.statusMsg = human.stack > 0 ? '🎉 你赢下了整张牌桌！' : '💀 你的筹码输光了…';
+  addLog(G.statusMsg);
+  render();
+}
+
+/* ============================================================
+   五、界面渲染
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const aiRow = $('aiRow'), boardEl = $('board'), potLabel = $('potLabel'), stageLabel = $('stageLabel'),
+      heroCards = $('heroCards'), heroMeta = $('heroMeta'), heroEl = $('heroArea'),
+      statusMsg = $('statusMsg'), actionRow = $('actionRow'), raiseRow = $('raiseRow'), nextRow = $('nextRow'),
+      btnFold = $('btnFold'), btnCheck = $('btnCheck'), btnCall = $('btnCall'), btnRaise = $('btnRaise'),
+      raiseSlider = $('raiseSlider'), btnHalf = $('btnHalf'), btnPot = $('btnPot'), btnAllIn = $('btnAllIn'),
+      btnNext = $('btnNext'), btnRestart = $('btnRestart'), oppCountEl = $('oppCount'), logEl = $('log'),
+      modeEl = $('gameMode');
+
+function cardHTML(card, faceDown, size){
+  const cls = 'card' + (size === 'lg' ? ' lg' : '');
+  if (faceDown) return `<div class="${cls} back"></div>`;
+  const red = SUIT_IS_RED[card.s] ? ' red' : '';
+  return `<div class="${cls}${red}"><span class="corner">${RANK_LABEL[card.r]}<br>${SUITS[card.s]}</span><span class="big">${SUITS[card.s]}</span></div>`;
+}
+
+function render(){
+  renderSeats();
+  renderBoard();
+  renderHero();
+  renderLog();
+  updateControls();
+}
+
+function renderSeats(){
+  let html = '';
+  for (let i = 1; i < G.players.length; i++) {
+    const p = G.players[i];
+    const cls = ['seat'];
+    if (p.out) cls.push('out');
+    else if (p.folded) cls.push('folded');
+    if (G.state === 'playing' && G.actor === i) cls.push('active');
+    if (p.wonThisHand) cls.push('winner');
+
+    const tags = [];
+    if (!p.out) {
+      if (p.allIn) tags.push('<span class="tag allin">全下</span>');
+      if (p.revealed && p.handName) tags.push(`<span class="tag hand">${p.handName}</span>`);
+      if (p.wonThisHand && p.wonTotal > 0) tags.push(`<span class="tag win">+${p.wonTotal}</span>`);
+    }
+    const dealer = (G.dealer === i && !p.out) ? '<span class="dealer">D</span>' : '';
+    const cards = p.out || !p.hole.length ? '' : p.hole.map(c => cardHTML(c, !p.revealed)).join('');
+    const bet = (!p.out && p.bet > 0) ? `<div class="bet-pill">下注 ${p.bet}</div>` : '';
+
+    html += `<div class="${cls.join(' ')}">
+      <div class="name">${dealer}${p.name} ${tags.join('')}</div>
+      <div class="cards">${cards}</div>
+      <div class="stack">${p.out ? '已出局' : `筹码 ${p.stack}`}</div>
+      ${bet}
+    </div>`;
+  }
+  aiRow.innerHTML = html;
+}
+
+function renderBoard(){
+  let html = '';
+  for (let i = 0; i < 5; i++) {
+    html += G.board[i] ? cardHTML(G.board[i], false, 'lg') : '<div class="card lg placeholder"></div>';
+  }
+  boardEl.innerHTML = html;
+  potLabel.textContent = `底池 ${totalCommitted()}`;
+  stageLabel.textContent = G.stage === 'idle' ? '' : (STAGE_NAMES[G.stage] || '');
+}
+
+function renderHero(){
+  const p = G.players[0];
+  if (!p) return;
+  heroCards.innerHTML = p.hole.length ? p.hole.map(c => cardHTML(c, false, 'lg')).join('') : '';
+  heroEl.classList.toggle('active', G.state === 'playing' && G.humanTurn);
+  heroEl.classList.toggle('winner', !!p.wonThisHand);
+
+  let html = `<div><b>你</b>${(G.dealer === 0 && !p.out) ? ' <span class="dealer">D</span>' : ''}${(p.out && p.stack <= 0) ? ' · <span style="color:#f1998f">已出局</span>' : ''}</div>`;
+  html += `<div>筹码 <b>${p.stack}</b>${p.bet > 0 ? ` · 下注 <b>${p.bet}</b>` : ''}${p.allIn ? ' · <span style="color:#ff9a8a">全下</span>' : ''}${(p.folded && !p.out) ? ' · 已弃牌' : ''}</div>`;
+  if (p.wonThisHand && p.wonTotal > 0) html += `<div style="color:#8ff0b0">赢得 +${p.wonTotal}</div>`;
+  if (G.board.length >= 3 && !p.folded && p.hole.length === 2) {
+    const sc = bestHand(p.hole.concat(G.board));
+    html += `<div class="hand-hint">当前牌型：${handName(sc)}</div>`;
+  }
+  heroMeta.innerHTML = html;
+}
+
+function renderLog(){
+  logEl.innerHTML = G.log.map(l => `<div>${l}</div>`).join('');
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function updateRaiseLabel(){
+  const p = G.players[0];
+  const maxTo = p.bet + p.stack;
+  if (G.pendingRaiseTo >= maxTo) btnRaise.textContent = `全下 ${maxTo}`;
+  else if (G.currentBet === 0) btnRaise.textContent = `下注 ${G.pendingRaiseTo}`;
+  else btnRaise.textContent = `加注到 ${G.pendingRaiseTo}`;
+}
+
+function updateControls(){
+  const human = G.players[0];
+  if (G.state === 'over') {
+    actionRow.style.display = 'none';
+    raiseRow.style.display = 'none';
+    nextRow.style.display = 'flex';
+    btnNext.textContent = G.gameOver ? '↻ 再来一局' : '下一手 ▶';
+    statusMsg.textContent = G.statusMsg || '';
+    return;
+  }
+  nextRow.style.display = 'none';
+
+  if (G.state === 'playing' && G.humanTurn) {
+    statusMsg.textContent = '轮到你行动';
+    actionRow.style.display = 'flex';
+    const toCall = Math.min(G.currentBet - human.bet, human.stack);
+    btnFold.style.display = '';
+    btnCheck.style.display = toCall === 0 ? '' : 'none';
+    btnCall.style.display = toCall > 0 ? '' : 'none';
+    btnCall.textContent = (toCall >= human.stack && human.stack > 0) ? `全下跟注 ${toCall}` : `跟注 ${toCall}`;
+
+    const maxTo = human.bet + human.stack;
+    const canRaise = maxTo > G.currentBet && human.stack > 0;
+    if (canRaise) {
+      const minTo = Math.min(Math.max(G.currentBet + G.minRaise, BB), maxTo);
+      raiseSlider.min = minTo;
+      raiseSlider.max = maxTo;
+      G.pendingRaiseTo = Math.round(Math.max(minTo, Math.min(maxTo, G.pendingRaiseTo)));
+      raiseSlider.value = G.pendingRaiseTo;
+      raiseRow.style.display = 'flex';
+      btnRaise.style.display = '';
+      updateRaiseLabel();
+    } else {
+      raiseRow.style.display = 'none';
+      btnRaise.style.display = 'none';
+    }
+  } else {
+    actionRow.style.display = 'none';
+    raiseRow.style.display = 'none';
+    btnCheck.style.display = '';
+    btnCall.style.display = '';
+    statusMsg.textContent = G.statusMsg || '';
+  }
+}
+
+/* ============================================================
+   六、交互
+   ============================================================ */
+function humanAct(act){
+  if (!G.humanTurn || G.state !== 'playing') return;
+  if (act.type === 'raise') act.amount = Math.round(act.amount);
+  G.humanTurn = false;
+  G.statusMsg = '';
+  applyAction(G.players[0], act);
+  render();
+  if (humanResolve) { const r = humanResolve; humanResolve = null; r(); }
+}
+
+function setRaiseTarget(t){
+  const p = G.players[0];
+  const toCall = Math.min(G.currentBet - p.bet, p.stack);
+  const maxTo = p.bet + p.stack;
+  const minTo = Math.min(Math.max(G.currentBet + G.minRaise, BB), maxTo);
+  t = Math.max(minTo, Math.min(maxTo, Math.round(t / 10) * 10));
+  G.pendingRaiseTo = t;
+  raiseSlider.value = t;
+  updateRaiseLabel();
+}
+
+function bindEvents(){
+  btnFold.addEventListener('click', () => humanAct({ type: 'fold' }));
+  btnCheck.addEventListener('click', () => humanAct({ type: 'check' }));
+  btnCall.addEventListener('click', () => humanAct({ type: 'call' }));
+  btnRaise.addEventListener('click', () => humanAct({ type: 'raise', amount: G.pendingRaiseTo }));
+
+  raiseSlider.addEventListener('input', () => {
+    G.pendingRaiseTo = Math.round(+raiseSlider.value);
+    updateRaiseLabel();
+  });
+  btnHalf.addEventListener('click', () => {
+    const p = G.players[0];
+    const toCall = Math.min(G.currentBet - p.bet, p.stack);
+    setRaiseTarget(G.currentBet + (totalCommitted() + toCall) * 0.5);
+  });
+  btnPot.addEventListener('click', () => {
+    const p = G.players[0];
+    const toCall = Math.min(G.currentBet - p.bet, p.stack);
+    setRaiseTarget(G.currentBet + (totalCommitted() + toCall) * 1.0);
+  });
+  btnAllIn.addEventListener('click', () => {
+    const p = G.players[0];
+    setRaiseTarget(p.bet + p.stack);
+  });
+
+  const restartFromSelectors = () => initGame(+oppCountEl.value, modeEl.value);
+  btnNext.addEventListener('click', () => {
+    if (G.state !== 'over') return;
+    if (G.gameOver) restartFromSelectors();
+    else startHand();
+  });
+  btnRestart.addEventListener('click', restartFromSelectors);
+  oppCountEl.addEventListener('change', restartFromSelectors);
+  modeEl.addEventListener('change', restartFromSelectors);
+}
+
+bindEvents();
+initGame(+oppCountEl.value, modeEl.value);
+</script>
+</body>
+</html>

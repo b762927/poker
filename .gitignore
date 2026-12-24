@@ -1,0 +1,12 @@
+# 依赖与运行产物
+node_modules/
+
+# 日志
+*.log
+
+# cloudflared 二进制（启动脚本会自动下载）
+cloudflared
+cloudflared-linux-*
+
+# 调试副本
+server_debug.js

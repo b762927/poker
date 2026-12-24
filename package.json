@@ -1,0 +1,20 @@
+{
+  "name": "texas-holdem-online",
+  "version": "1.0.0",
+  "description": "德州扑克：单机人机对战 + 最多 6 人联机对战（Node.js，零前端依赖）",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js 8090",
+    "dev": "node server.js 8090",
+    "test": "node test/run-tests.js"
+  },
+  "keywords": ["poker", "texas-holdem", "websocket", "multiplayer"],
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}
