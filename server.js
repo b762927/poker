@@ -10,7 +10,7 @@ const path = require('path');
 const os = require('os');
 const { WebSocketServer } = require('ws');
 
-const PORT = parseInt(process.argv[2], 10) || 8090;
+const PORT = parseInt(process.env.PORT, 10) || parseInt(process.argv[2], 10) || 8090;
 const TURN_MS = 30000;       // 每回合行动限时 30 秒（超时不跟：有注弃牌、无注过牌）
 const AUTONEXT_MS = 7000;    // 一手结束后自动开始下一手的等待
 const MAX_PLAYERS = 6;
