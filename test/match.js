@@ -11,13 +11,24 @@ class Bot {
     this.name = name;
     this.ws = new WebSocket(URL);
     this.state = null;
+    let authDone;
+    this.ready = new Promise(res => { authDone = res; });
+    let triedLogin = false;
+    this.ws.on('open', () => {
+      this.ws.send(JSON.stringify({ t: 'register', name: this.name, password: 'pass1234' }));
+    });
     this.ws.on('message', raw => {
       const m = JSON.parse(raw.toString());
+      if (m.t === 'authOk') authDone();
+      if (m.t === 'error' && !triedLogin && /已存在|已被注册|已有/.test(m.text)) {
+        triedLogin = true;
+        this.ws.send(JSON.stringify({ t: 'login', name: this.name, password: 'pass1234' }));
+      }
       if (m.t === 'state') this.state = m;
     });
   }
-  create(maxRounds) { this.ws.send(JSON.stringify({ t: 'create', name: this.name, maxRounds })); }
-  join(room) { this.ws.send(JSON.stringify({ t: 'join', room, name: this.name })); }
+  create(maxRounds) { this.ws.send(JSON.stringify({ t: 'create', maxRounds })); }
+  join(room) { this.ws.send(JSON.stringify({ t: 'join', room })); }
   act(a) { this.ws.send(JSON.stringify({ t: 'act', act: a })); }
   start() { this.ws.send(JSON.stringify({ t: 'start' })); }
 }

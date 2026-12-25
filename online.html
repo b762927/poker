@@ -2,67 +2,90 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>德州扑克 · 联机对战</title>
 <style>
-  *{box-sizing:border-box}
+  *{box-sizing:border-box;touch-action:manipulation}
   html,body{margin:0;padding:0}
   body{
     background:radial-gradient(circle at 50% -10%, #22352b 0%, #101613 60%, #0a0d0b 100%);
     color:#e8e4d8;
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-    min-height:100vh;
-    -webkit-font-smoothing:antialiased;
+    min-height:100vh;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;
   }
   .wrap{max-width:1060px;margin:0 auto;padding:12px 16px 40px}
-  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
   h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.5px;color:#f3e9c8}
   header .spacer{flex:1}
   .pill{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;
-    padding:4px 13px;font-size:13px;color:#d9e6d8}
+    padding:4px 12px;font-size:13px;color:#d9e6d8;display:inline-flex;align-items:center;gap:6px}
   .pill b{color:#ffd257;letter-spacing:2px;font-size:14px}
-  .ghost{background:#243129;color:#cfe0d2;border:1px solid #3a4a3e;padding:6px 12px;font-size:13px;border-radius:8px;cursor:pointer}
-  button{font-family:inherit;font-size:14px;border:none;border-radius:9px;padding:10px 16px;font-weight:600;cursor:pointer;color:#fff;
-    transition:transform .05s, filter .15s}
-  button:hover{filter:brightness(1.12)}
-  button:active{transform:translateY(1px)}
+  button{font-family:inherit;border:none;border-radius:12px;padding:13px 22px;font-weight:700;cursor:pointer;color:#fff;
+    transition:transform .05s, filter .15s;font-size:16px;user-select:none}
+  button:active{transform:scale(.97)}
+  button:disabled{opacity:.45;cursor:not-allowed}
   .primary{background:linear-gradient(#3fa96a,#2c8a53)}
   .danger{background:linear-gradient(#c4574f,#a53e37)}
+  .danger.armed{background:linear-gradient(#e33b2f,#b02418);animation:pulse .5s infinite alternate}
+  @keyframes pulse{from{box-shadow:0 0 0 0 rgba(227,59,47,.5)}to{box-shadow:0 0 0 8px rgba(227,59,47,0)}}
   .raise{background:linear-gradient(#e0a53a,#c98a22);color:#20180a}
-  .small{padding:6px 12px;font-size:12.5px}
-  .big{padding:11px 26px;font-size:15px}
+  .ghost{background:#243129;color:#cfe0d2;border:1px solid #3a4a3e}
+  .small{padding:9px 14px;font-size:14px;border-radius:9px}
+  .big{padding:13px 30px;font-size:17px}
 
-  /* ------- 大厅 ------- */
-  .lobby{
-    max-width:420px;margin:60px auto 0;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);
-    border-radius:18px;padding:28px 30px;text-align:center;
-  }
-  .lobby h2{margin:0 0 6px;font-size:22px;color:#f3e9c8}
-  .lobby p{margin:0 0 18px;font-size:13px;color:#9fb3a3}
-  .lobby input[type=text]{
-    width:100%;background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:9px;
-    padding:11px 13px;font-size:15px;margin-bottom:12px;outline:none;
-  }
-  .lobby input[type=text]:focus{border-color:#6fae86}
-  .lobby .row{display:flex;gap:10px;margin-bottom:12px}
-  .lobby select{flex:1;background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:9px;padding:10px;font-size:14px}
-  .lobby .btnrow{display:flex;gap:10px}
-  .lobby .btnrow button{flex:1}
-  .lobby .err{color:#f1998f;font-size:13px;min-height:18px;margin-top:6px}
-  .lobby .tip{margin-top:14px;font-size:12px;color:#7f938a;line-height:1.6}
+  /* ===== 头像 + 头像框 ===== */
+  .avx{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;
+    border-radius:50%;background:#1a231d;border:2px solid #3a4a3e;padding:2px}
+  .avx img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+  .avx .ph{width:100%;height:100%;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-weight:800;color:#9fb3a3;background:#2a382f}
+  .avx.f-copper{border-color:#b87333;box-shadow:0 0 8px rgba(184,115,51,.5)}
+  .avx.f-silver{border-color:#cfd6dd;box-shadow:0 0 10px rgba(207,214,221,.5)}
+  .avx.f-gold{border-color:#ffd257;box-shadow:0 0 12px rgba(255,210,87,.55)}
+  .avx.f-royal{border-color:#b48cff;box-shadow:0 0 6px #b48cff,0 0 14px rgba(180,140,255,.6),inset 0 0 4px rgba(180,140,255,.5)}
+  .titlechip{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;
+    background:linear-gradient(135deg,#4a3b78,#6b4fa8);color:#efe6ff;margin-left:4px;vertical-align:middle;white-space:nowrap}
 
-  /* ------- 牌桌 ------- */
+  /* ===== 登录 / 注册 ===== */
+  .authbox{max-width:400px;margin:48px auto 0;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);
+    border-radius:18px;padding:26px 28px;text-align:center}
+  .authbox h2{margin:0 0 4px;font-size:22px;color:#f3e9c8}
+  .authbox .sub{font-size:13px;color:#9fb3a3;margin-bottom:16px}
+  .tabs{display:flex;gap:8px;margin-bottom:14px}
+  .tabs button{flex:1;background:#1c2620;color:#9fb3a3;border:1px solid #3a4a3e;border-radius:10px;padding:11px;font-size:15px}
+  .tabs button.on{background:linear-gradient(#3fa96a,#2c8a53);color:#fff}
+  .authbox input{width:100%;background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:10px;
+    padding:13px 14px;font-size:16px;margin-bottom:10px;outline:none}
+  .authbox input:focus{border-color:#6fae86}
+  .authbox .btnrow button{width:100%;margin-top:6px}
+  .authbox .err{color:#f1998f;font-size:13.5px;min-height:18px;margin-top:8px}
+  .authbox .tip{font-size:12px;color:#7f938a;margin-top:12px;line-height:1.6;text-align:left}
+
+  /* ===== 大厅 ===== */
+  .lobbybox{max-width:430px;margin:24px auto 0;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);
+    border-radius:18px;padding:22px 26px}
+  .userbar{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+  .userbar .uname{font-size:17px;font-weight:700;color:#f3e9c8}
+  .userbar .ubio{font-size:12.5px;color:#9fb3a3}
+  .userbar .spacer{flex:1}
+  .lobbybox input,.lobbybox select{width:100%;background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:10px;
+    padding:13px 14px;font-size:16px;margin-bottom:10px;outline:none}
+  .lobbybox .btnrow{display:flex;gap:10px}
+  .lobbybox .btnrow button{flex:1}
+  .lobbybox .tip{font-size:12px;color:#7f938a;margin-top:12px;line-height:1.7}
+
+  /* ===== 牌桌 ===== */
   #game{display:none}
   .table{
     position:relative;
     background:radial-gradient(ellipse at 50% 45%, #2e8058 0%, #256647 45%, #1b4c34 100%);
     border:10px solid #4b3220;border-radius:150px;
     box-shadow:0 0 0 3px #2a1b0f, inset 0 0 70px rgba(0,0,0,.5), 0 16px 40px rgba(0,0,0,.55);
-    padding:16px 30px 18px;display:flex;flex-direction:column;gap:6px;min-height:440px;
+    padding:16px 30px 18px;display:flex;flex-direction:column;gap:6px;min-height:430px;
   }
-  .ai-row{display:flex;justify-content:center;gap:13px;flex-wrap:wrap;min-height:146px;align-items:flex-start;padding-top:4px}
+  .ai-row{display:flex;justify-content:center;gap:13px;flex-wrap:wrap;min-height:150px;align-items:flex-start;padding-top:4px}
   .seat{
-    position:relative;width:148px;padding:8px 10px 10px;border-radius:13px;text-align:center;
+    position:relative;width:150px;padding:8px 10px 10px;border-radius:13px;text-align:center;
     background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.10);
     transition:box-shadow .2s, opacity .2s, border-color .2s;
   }
@@ -71,8 +94,9 @@
   .seat.offline{border-style:dashed;opacity:.75}
   .seat.active{border-color:#ffd257;box-shadow:0 0 0 2px rgba(255,210,87,.8),0 0 22px rgba(255,210,87,.45)}
   .seat.winner{border-color:#6fe39a;box-shadow:0 0 0 2px rgba(111,227,154,.85),0 0 22px rgba(111,227,154,.45)}
-  .seat .name{font-size:13px;font-weight:700;display:flex;justify-content:center;align-items:center;gap:5px;flex-wrap:wrap;min-height:20px}
-  .seat .cards{display:flex;justify-content:center;gap:5px;margin:6px 0 5px;min-height:66px}
+  .seat .name{font-size:13px;font-weight:700;display:flex;justify-content:center;align-items:center;gap:4px;flex-wrap:wrap;min-height:20px}
+  .seat .avx{width:42px;height:42px;margin:2px auto 0;font-size:16px}
+  .seat .cards{display:flex;justify-content:center;gap:5px;margin:5px 0 5px;min-height:64px}
   .seat .stack{font-size:12px;color:#d6e8c9}
   .seat .bet-pill{position:absolute;left:50%;bottom:-12px;transform:translateX(-50%);background:#1b1206;color:#ffd257;
     border:1px solid #6b4d17;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
@@ -96,7 +120,7 @@
     color:#1b1b1b;box-shadow:0 3px 8px rgba(0,0,0,.45);flex:none;
     display:flex;align-items:center;justify-content:center;user-select:none;
   }
-  .card.lg{width:60px;height:86px;border-radius:9px}
+  .card.lg{width:58px;height:84px;border-radius:9px}
   .card.red{color:#cf2038}
   .card .corner{position:absolute;top:3px;left:5px;font-size:12px;font-weight:800;line-height:1.05;text-align:center}
   .card.lg .corner{font-size:14px;top:4px;left:6px}
@@ -107,75 +131,140 @@
   .card.placeholder{background:rgba(255,255,255,.07);border:1.5px dashed rgba(255,255,255,.25);box-shadow:none}
 
   .hero{
-    display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;
+    display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;
     background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.10);
     border-radius:14px;padding:10px 18px;margin-top:2px;transition:box-shadow .2s, border-color .2s;
   }
   .hero.active{border-color:#ffd257;box-shadow:0 0 0 2px rgba(255,210,87,.8),0 0 22px rgba(255,210,87,.45)}
   .hero.winner{border-color:#6fe39a;box-shadow:0 0 0 2px rgba(111,227,154,.85),0 0 22px rgba(111,227,154,.45)}
-  .hero-meta{font-size:13.5px;line-height:1.55;min-width:160px}
+  .hero .avx{width:52px;height:52px;font-size:20px}
+  .hero-meta{font-size:13.5px;line-height:1.55;min-width:150px}
   .hero-meta .hand-hint{font-size:12.5px;color:#ffe9a8;margin-top:4px}
   .hero-meta b{font-size:15px}
 
   .controls{margin-top:12px;display:flex;flex-direction:column;gap:10px;align-items:center}
-  .status{min-height:20px;font-size:13.5px;color:#cfe0d2;text-align:center}
-  .row{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
-  .raise-row{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);padding:8px 14px;border-radius:12px}
-  input[type=range]{width:200px;accent-color:#e0a53a;cursor:pointer}
+  .status{min-height:20px;font-size:14px;color:#cfe0d2;text-align:center}
+  .row{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
+  #actionRow button{min-width:96px;min-height:50px;font-size:17px}
+  #btnCall{font-size:18px}
+  .raise-row{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);padding:9px 14px;border-radius:12px;flex-wrap:wrap;justify-content:center}
+  .raise-row input{width:104px;background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:9px;
+    padding:11px 6px;font-size:17px;text-align:center;outline:none;font-weight:700}
+  .raise-label{font-size:13px;color:#9fb3a3}
 
   .bottom{display:flex;gap:14px;margin-top:12px;align-items:stretch;flex-wrap:wrap}
+  .log{
+    flex:1 1 320px;height:132px;overflow-y:auto;font-size:12.5px;line-height:1.7;color:#b9c7ba;
+    background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 14px;
+  }
+  .log div{border-bottom:1px dashed rgba(255,255,255,.05);padding:1px 0}
+  .chatbox{flex:1 1 280px;display:flex;flex-direction:column;background:rgba(0,0,0,.28);
+    border:1px solid rgba(255,255,255,.08);border-radius:12px;overflow:hidden;position:relative}
+  .chat-head{font-size:12px;color:#9fb3a3;padding:6px 12px;border-bottom:1px solid rgba(255,255,255,.07);display:flex;justify-content:space-between;align-items:center}
+  .chat-msgs{flex:1;height:96px;overflow-y:auto;font-size:13px;line-height:1.6;padding:6px 10px}
+  .cmsg{display:flex;gap:8px;align-items:flex-start;margin-bottom:4px}
+  .cmsg .avx{width:22px;height:22px;font-size:10px;margin-top:1px}
+  .cmsg .who{color:#ffd257;font-weight:600}
+  .cmsg .body{flex:1;min-width:0;word-break:break-all}
+  .chat-emoji{background:none;border:none;font-size:20px;padding:2px 8px;cursor:pointer}
+  .emoji-panel{position:absolute;bottom:44px;right:8px;background:#1d2822;border:1px solid #3a4a3e;border-radius:12px;
+    padding:8px;display:grid;grid-template-columns:repeat(6,1fr);gap:2px;z-index:30;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  .emoji-panel button{background:none;border:none;font-size:22px;padding:5px;border-radius:8px}
+  .emoji-panel button:hover{background:#2c3a30}
+  .chat-input{display:flex;border-top:1px solid rgba(255,255,255,.07);align-items:center}
+  .chat-input input{flex:1;background:transparent;border:none;color:#e8e4d8;padding:9px 12px;font-size:14px;outline:none;min-width:0}
+  .chat-input button{background:#243129;color:#cfe0d2;font-size:14px;padding:10px 16px;border-radius:0}
+
   .scoreboard{margin-top:12px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 14px;font-size:13px;overflow-x:auto}
   .scoreboard table{width:100%;border-collapse:collapse;min-width:420px}
   .scoreboard th{color:#9fb3a3;font-weight:600;text-align:left;padding:3px 10px;font-size:12px;white-space:nowrap}
   .scoreboard td{padding:4px 10px;border-top:1px dashed rgba(255,255,255,.06);color:#dfe8dc;white-space:nowrap}
   .scoreboard tr.me td{color:#ffe9a8}
-  .scoreboard .tag{margin-left:0}
+  .scoreboard .avx{width:26px;height:26px;font-size:12px;vertical-align:middle;margin-right:6px}
   .badge{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:#3d3550;color:#cfc2f2;margin-right:3px}
   .badge.sb{background:#1b3a5c;color:#bfdcf7}
   .badge.bb{background:#5c3a1b;color:#f7dcbf}
   .badge.up{color:#8ff0b0}
   .badge.down{color:#f1998f}
-  .log{
-    flex:1 1 320px;height:130px;overflow-y:auto;font-size:12.5px;line-height:1.7;color:#b9c7ba;
-    background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 14px;
-  }
-  .log div{border-bottom:1px dashed rgba(255,255,255,.05);padding:1px 0}
-  .chatbox{flex:1 1 260px;display:flex;flex-direction:column;background:rgba(0,0,0,.28);
-    border:1px solid rgba(255,255,255,.08);border-radius:12px;overflow:hidden}
-  .chat-head{font-size:12px;color:#9fb3a3;padding:6px 12px;border-bottom:1px solid rgba(255,255,255,.07)}
-  .chat-msgs{flex:1;height:92px;overflow-y:auto;font-size:12.5px;line-height:1.7;padding:6px 12px}
-  .chat-msgs .who{color:#ffd257;font-weight:600}
-  .chat-msgs .sys{color:#7f938a}
-  .chat-input{display:flex;border-top:1px solid rgba(255,255,255,.07)}
-  .chat-input input{flex:1;background:transparent;border:none;color:#e8e4d8;padding:8px 12px;font-size:13px;outline:none}
-  .chat-input button{background:#243129;color:#cfe0d2;font-size:12.5px;padding:6px 14px;border-radius:0}
+  .sbd{display:flex;align-items:center}
+
+  /* ===== 弹窗（个人资料） ===== */
+  .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50;padding:14px}
+  .modal-mask.show{display:flex}
+  .modal{background:#1a241f;border:1px solid #3a4a3e;border-radius:16px;padding:20px;max-width:420px;width:100%;
+    max-height:88vh;overflow-y:auto}
+  .modal h3{margin:0 0 14px;color:#f3e9c8;font-size:18px;text-align:center}
+  .modal .avrow{display:flex;gap:16px;align-items:center;margin-bottom:14px}
+  .modal .avx{width:88px;height:88px;font-size:34px}
+  .modal .avside{flex:1;font-size:13px;color:#b9c7ba;line-height:1.7}
+  .modal label{display:block;font-size:12.5px;color:#9fb3a3;margin:10px 0 5px}
+  .modal input[type=text]{width:100%;background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:9px;
+    padding:11px 12px;font-size:15px;outline:none}
+  .optgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .optgrid .opt{background:#1c2620;border:1.5px solid #3a4a3e;border-radius:10px;padding:9px 6px;text-align:center;
+    font-size:12.5px;color:#cfe0d2;cursor:pointer;position:relative}
+  .optgrid .opt.on{border-color:#ffd257;background:#2c3a30;color:#ffe9a8}
+  .optgrid .opt.lock{opacity:.45;cursor:not-allowed}
+  .optgrid .opt .avx{width:30px;height:30px;font-size:13px;margin:0 auto 4px}
+  .modal .stats{font-size:13px;color:#b9c7ba;margin:12px 0;text-align:center}
+  .modal .btnrow{display:flex;gap:10px;margin-top:14px}
+  .modal .btnrow button{flex:1}
 
   .toast{
     position:fixed;top:16px;left:50%;transform:translateX(-50%);
     background:#2b3a2f;border:1px solid #4a5c4e;color:#e8e4d8;font-size:13.5px;
     padding:9px 20px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.5);
-    opacity:0;transition:opacity .25s;pointer-events:none;z-index:99;max-width:80vw;
+    opacity:0;transition:opacity .25s;pointer-events:none;z-index:99;max-width:86vw;text-align:center;
   }
   .toast.show{opacity:1}
 
   @media (max-width:640px){
     .table{border-radius:70px;padding:12px 12px 14px}
-    .seat{width:132px}
+    .seat{width:136px}
     .card{width:38px;height:55px}
     .card.lg{width:50px;height:72px}
     .card .big{font-size:19px}
     .card.lg .big{font-size:25px}
     .hero-meta{min-width:130px}
+    #actionRow button{min-width:84px}
   }
 </style>
 </head>
 <body>
 <div class="toast" id="toast"></div>
 
-<div class="lobby" id="lobby">
+<!-- ===== 登录 / 注册 ===== -->
+<div class="authbox" id="authScreen">
   <h2>♠ 德州扑克 ♥</h2>
-  <p>联机对战 · 最多 6 人同桌</p>
-  <input type="text" id="nameInput" maxlength="12" placeholder="你的名字" />
+  <div class="sub">联机对战 · 账号登录</div>
+  <div class="tabs">
+    <button id="tabLogin" class="on">登录</button>
+    <button id="tabRegister">注册</button>
+  </div>
+  <input type="text" id="authName" maxlength="12" placeholder="用户名（2~12位）" />
+  <input type="password" id="authPass" maxlength="32" placeholder="密码（至少4位）" />
+  <input type="text" id="authInvite" maxlength="16" placeholder="邀请码（房间设置后必填）" style="display:none" />
+  <div class="btnrow"><button class="primary" id="btnAuthGo">登 录</button></div>
+  <div class="err" id="authErr"></div>
+  <div class="tip">
+    · 注册一个账号即可永久使用，战绩（手数/胜场）会自动累积<br>
+    · 解锁头像框和称号：多打牌、多赢牌！<br>
+    · 只有登录的账号才能进入牌桌，陌生人无法乱入
+  </div>
+</div>
+
+<!-- ===== 大厅 ===== -->
+<div class="lobbybox" id="lobby" style="display:none">
+  <div class="userbar">
+    <span class="avx" id="lobbyAv"><span class="ph">?</span></span>
+    <div>
+      <div class="uname" id="lobbyName">-</div>
+      <div class="ubio" id="lobbyBio"></div>
+    </div>
+    <div class="spacer"></div>
+    <button class="ghost small" id="btnProfile">👤 资料</button>
+    <button class="ghost small" id="btnLogoutL">退出</button>
+  </div>
   <div class="row">
     <select id="modeSelect">
       <option value="standard">长牌 · 标准 52 张</option>
@@ -190,30 +279,28 @@
       <option value="0">不限轮数</option>
     </select>
   </div>
+  <input type="text" id="roomInput" maxlength="4" placeholder="输入 4 位房间码加入" style="text-transform:uppercase;text-align:center;letter-spacing:4px" />
   <div class="btnrow">
     <button class="primary" id="btnCreate">创建房间</button>
+    <button class="ghost" id="btnJoin">加入房间</button>
   </div>
-  <div class="row" style="margin-top:14px;margin-bottom:0">
-    <input type="text" id="roomInput" maxlength="4" placeholder="房间码" style="text-transform:uppercase;text-align:center;letter-spacing:4px;margin:0" />
-    <button class="ghost" id="btnJoin" style="padding:10px 18px">加入</button>
-  </div>
-  <div class="err" id="lobbyErr"></div>
   <div class="tip">
-    创建房间后把<b style="color:#ffd257">房间码</b>发给朋友，朋友在本页输入房间码即可加入。<br>
-    一轮 = 每位玩家各当一次小盲；每步限时 30 秒，超时/掉线自动托管。<br>
-    病房里用手机浏览器就能玩，无需安装任何 App。
+    创建房间后把<b style="color:#ffd257">房间码</b>发给朋友加入；一轮 = 每位玩家各当一次小盲；每步限时 30 秒。
   </div>
 </div>
 
+<!-- ===== 牌桌 ===== -->
 <div class="wrap" id="game">
   <header>
-    <h1>♠ 德州扑克 · 联机 ♥</h1>
+    <span class="avx" id="hdrAv" style="width:34px;height:34px;font-size:14px"><span class="ph">?</span></span>
+    <span class="pill" id="hdrName">-</span>
+    <button class="ghost small" id="btnProfile2">资料</button>
     <div class="spacer"></div>
     <span class="pill">房间 <b id="roomCode">----</b></span>
     <span class="pill" id="modePill">标准 52 张</span>
     <span class="pill" id="roundPill" style="display:none"></span>
     <span class="pill" id="connStatus">未连接</span>
-    <button class="ghost" id="btnLeave">退出</button>
+    <button class="ghost small" id="btnLogoutG">退出</button>
   </header>
 
   <div class="table" id="tableEl">
@@ -226,7 +313,7 @@
       <div class="cards" id="board"></div>
     </div>
     <div class="hero" id="heroArea">
-      <div class="cards" id="heroCards"></div>
+      <span class="avx" id="heroAv"><span class="ph">?</span></span>
       <div class="hero-meta" id="heroMeta"></div>
     </div>
   </div>
@@ -240,8 +327,8 @@
       <button id="btnRaise" class="raise">加注</button>
     </div>
     <div class="row raise-row" id="raiseRow" style="display:none">
-      <span style="font-size:12.5px;color:#9fb3a3">加注到</span>
-      <input type="number" id="raiseInput" step="10" min="10" style="width:96px;background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:9px;padding:9px 6px;font-size:15px;text-align:center" />
+      <span class="raise-label">加注到</span>
+      <input type="number" id="raiseInput" step="10" min="10" inputmode="numeric" />
       <button id="b10" class="ghost small">10</button>
       <button id="b20" class="ghost small">20</button>
       <button id="b50" class="ghost small">50</button>
@@ -250,12 +337,12 @@
     </div>
     <div class="row" id="hostRow" style="display:none">
       <button id="btnStart" class="primary big">开始牌局 ▶</button>
-      <button id="btnRestart" class="ghost">↻ 重置筹码</button>
-      <select id="modeSwitch" style="background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:8px;padding:8px">
+      <button id="btnRestart" class="ghost">↻ 重置积分</button>
+      <select id="modeSwitch" style="background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:9px;padding:10px">
         <option value="standard">长牌 52 张</option>
         <option value="short">短牌 36 张</option>
       </select>
-      <select id="roundsSwitch" style="background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:8px;padding:8px">
+      <select id="roundsSwitch" style="background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:9px;padding:10px">
         <option value="1">1 轮</option>
         <option value="2">2 轮</option>
         <option value="3">3 轮</option>
@@ -264,18 +351,16 @@
         <option value="0">不限</option>
       </select>
     </div>
-    <div class="row" id="nextRow" style="display:none">
-      <button id="btnNext" class="primary big">下一手 ▶</button>
-    </div>
   </div>
 
   <div class="bottom">
     <div class="log" id="log"></div>
     <div class="chatbox">
-      <div class="chat-head">聊天 — 和牌桌上的朋友说点什么</div>
+      <div class="chat-head"><span>聊天</span><button class="chat-emoji" id="btnEmoji">😊</button></div>
+      <div class="emoji-panel" id="emojiPanel" style="display:none"></div>
       <div class="chat-msgs" id="chatMsgs"></div>
       <div class="chat-input">
-        <input type="text" id="chatInput" maxlength="200" placeholder="回车发送…" />
+        <input type="text" id="chatInput" maxlength="200" placeholder="说点什么…（回车发送）" />
         <button id="btnSend">发送</button>
       </div>
     </div>
@@ -284,8 +369,39 @@
   <div class="scoreboard" id="scoreboard"></div>
 </div>
 
+<!-- ===== 个人资料弹窗 ===== -->
+<div class="modal-mask" id="profileModal">
+  <div class="modal">
+    <h3>个人资料</h3>
+    <div class="avrow">
+      <span class="avx" id="pAv"><span class="ph">?</span></span>
+      <div class="avside">
+        <div id="pStats">玩过 0 手 · 赢 0 手</div>
+        <div style="margin-top:6px;color:#9fb3a3">上传头像（自动压缩）：</div>
+        <input type="file" id="avatarFile" accept="image/*" style="font-size:12px;margin-top:4px;max-width:220px" />
+      </div>
+    </div>
+    <label>用户名</label>
+    <input type="text" id="pName" maxlength="12" />
+    <label>个性签名（30 字内）</label>
+    <input type="text" id="pBio" maxlength="30" placeholder="写点什么介绍自己…" />
+    <label>头像框（打牌升级解锁）</label>
+    <div class="optgrid" id="frameGrid"></div>
+    <label>称号</label>
+    <div class="optgrid" id="titleGrid"></div>
+    <div class="btnrow">
+      <button class="ghost" id="btnProfileCancel">取消</button>
+      <button class="primary" id="btnProfileSave">保存</button>
+    </div>
+  </div>
+</div>
+
 <script>
 'use strict';
+
+/* ---------- 工具 ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 
 /* ---------- 客户端牌型评估（仅用于“当前牌型”提示） ---------- */
 const SUITS = ['♠', '♥', '♦', '♣'];
@@ -293,7 +409,7 @@ const SUIT_IS_RED = [false, true, true, false];
 const RANK_LABEL = { 2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A' };
 const CAT_NAMES = {
   standard: ['高牌', '一对', '两对', '三条', '顺子', '同花', '葫芦', '四条', '同花顺'],
-  short:    ['高牌', '一对', '两对', '顺子', '三条', '葫芦', '同花', '四条', '同花顺'],
+  short:    ['高牌', '一对', '两对', '三条', '顺子', '葫芦', '同花', '四条', '同花顺'],
 };
 const STAGE_NAMES = { preflop:'翻牌前', flop:'翻牌', turn:'转牌', river:'河牌', showdown:'摊牌' };
 function pack5(cat, a=0,b=0,c=0,d=0,e=0){ return ((((cat*15+a)*15+b)*15+c)*15+d)*15+e; }
@@ -309,7 +425,7 @@ function score5(cs, mode){
   const gr=[];
   for(let i=0;i<5;){let j=i+1;while(j<5&&rs[j]===rs[i])j++;gr.push([rs[i],j-i]);i=j;}
   gr.sort((a,b)=>b[1]-a[1]||b[0]-a[0]);
-  const V=shortDeck?{trips:4,straight:3,flush:6,fh:5}:{trips:3,straight:4,flush:5,fh:6};
+  const V=shortDeck?{trips:3,straight:4,flush:6,fh:5}:{trips:3,straight:4,flush:5,fh:6};
   if(gr[0][1]===4)return pack5(7,gr[0][0],gr[1][0]);
   if(gr[0][1]===3&&gr[1][1]===2)return pack5(V.fh,gr[0][0],gr[1][0]);
   if(flush)return pack5(V.flush,rs[0],rs[1],rs[2],rs[3],rs[4]);
@@ -343,44 +459,55 @@ function handName(score, mode){
 
 /* ---------- 连接与状态 ---------- */
 let ws = null;
-let S = null;          // 最近一次服务器状态
-let myName = '';
-let myRoomCode = '';   // 已加入的房间码（重连用）
-let pendingHello = null; // 待发送的 create/join（等连接建立后再发）
-let connecting = false;
+let S = null;
+let token = localStorage.getItem('poker_token') || '';
+let me = null;           // 当前登录用户
+let myRoomCode = '';
+let pendingHello = null; // 认证完成后要发送的 create/join
 let pendingRaise = 0;
 let chatLog = [];
 let reconnectTimer = null;
 let reconnectDelay = 1500;
+let authMode = 'login';
+let foldArmed = false, foldArmTimer = null;
+let emojiOpen = false;
 
-const $ = id => document.getElementById(id);
-const lobby=$('lobby'), game=$('game'), lobbyErr=$('lobbyErr');
-
+function setView(v){
+  $('authScreen').style.display = v === 'auth' ? 'block' : 'none';
+  $('lobby').style.display = v === 'lobby' ? 'block' : 'none';
+  $('game').style.display = v === 'game' ? 'block' : 'none';
+}
 function setConnStatus(text, color){
   const el = $('connStatus');
-  if (el) {
-    el.textContent = text;
-    el.style.color = color || '#9fb3a3';
-  }
+  if (el) { el.textContent = text; el.style.color = color || '#9fb3a3'; }
+}
+function avatarHTML(u, sizePx, fontSize){
+  const frame = u && u.frame ? 'f-' + u.frame : '';
+  const inner = u && u.avatar
+    ? `<img src="${esc(u.avatar)}" alt="">`
+    : `<span class="ph">${esc((u && u.name ? u.name[0] : '?'))}</span>`;
+  return `<span class="avx ${frame}" style="width:${sizePx}px;height:${sizePx}px;font-size:${fontSize}px">${inner}</span>`;
+}
+function toast(text){
+  const t = $('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(toast._tm);
+  toast._tm = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
 function connect(){
-  if (ws && (ws.readyState === 0 || ws.readyState === 1)) return; // 已在连接/已连接
-  connecting = true;
+  if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
   setConnStatus('连接服务器中…', '#e0a53a');
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(proto + '://' + location.host);
   ws.onopen = () => {
-    connecting = false;
     reconnectDelay = 1500;
-    setConnStatus('● 已连接', '#8ff0b0');
-    // 连接就绪后再发指令（修复手机网络慢导致的静默失败）
-    if (pendingHello) {
-      const hello = pendingHello; pendingHello = null;
-      ws.send(JSON.stringify(hello));
-    } else if (myRoomCode) {
-      // 断线重连：用同名加入原房间，找回座位
-      ws.send(JSON.stringify({ t: 'join', room: myRoomCode, name: myName }));
+    if (token) {
+      setConnStatus('登录中…', '#e0a53a');
+      ws.send(JSON.stringify({ t: 'auth', token }));
+    } else {
+      setConnStatus('未登录', '#f1998f');
     }
   };
   ws.onmessage = e => {
@@ -388,9 +515,8 @@ function connect(){
     handleMsg(m);
   };
   ws.onclose = () => {
-    connecting = false;
-    if (!S && !pendingHello) { setConnStatus('未连接', '#f1998f'); return; } // 大厅且未发起加入
-    setConnStatus('连接断开，重连中…', '#f1998f');
+    if (!me) { setConnStatus('未连接', '#f1998f'); return; }
+    setConnStatus('断开，重连中…', '#f1998f');
     toast('连接断开，正在重连…');
     clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(connect, reconnectDelay);
@@ -398,24 +524,52 @@ function connect(){
   };
   ws.onerror = () => {};
 }
-
 function send(obj){
   if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
 }
 
+function showLobby(){
+  setView('lobby');
+  const av = avatarHTML(me, 56, 22);
+  $('lobbyAv').outerHTML = av.replace('class="avx', 'id="lobbyAv" class="avx');
+  $('lobbyName').innerHTML = esc(me.name) + (me.title ? `<span class="titlechip">${esc(me.title)}</span>` : '');
+  $('lobbyBio').textContent = me.bio || '（还没有签名）';
+}
+function showGame(){
+  setView('game');
+  const av = avatarHTML(me, 34, 13);
+  $('hdrAv').outerHTML = av.replace('class="avx', 'id="hdrAv" class="avx');
+  $('hdrName').textContent = me.name;
+}
+
 function handleMsg(m){
   switch (m.t) {
-    case 'welcome':
-      clearTimeout(handleMsg._fallback);
+    case 'authOk': {
+      clearTimeout(handleMsg._fb);
       pendingHello = null;
-      S = null;
-      chatLog = [];
-      myRoomCode = m.room;   // 记住房间码，断线后可自动重连
-      $('chatMsgs').innerHTML = '';
-      lobby.style.display = 'none';
-      game.style.display = 'block';
+      me = m.user;
+      if (m.token) { token = m.token; localStorage.setItem('poker_token', token); }
+      setConnStatus('● 已连接', '#8ff0b0');
+      chatLog = []; $('chatMsgs').innerHTML = '';
+      if (myRoomCode) send({ t: 'join', room: myRoomCode });      // 断线重连回房
+      else if (pendingHello) { const h = pendingHello; pendingHello = null; send(h); }
+      else showLobby();
+      break;
+    }
+    case 'authFail': {
+      token = ''; localStorage.removeItem('poker_token');
+      me = null; S = null;
+      setView('auth');
+      toast(m.text || '登录已过期');
+      setConnStatus('未登录', '#f1998f');
+      break;
+    }
+    case 'welcome':
+      myRoomCode = m.room;
+      chatLog = []; $('chatMsgs').innerHTML = '';
+      setView('game');
       $('roomCode').textContent = m.room;
-      myName = $('nameInput').value.trim() || '玩家';
+      showGame();
       break;
     case 'state':
       S = m;
@@ -428,40 +582,22 @@ function handleMsg(m){
     case 'notice':
       toast(m.text);
       break;
+    case 'profileOk':
+      me = m.user;
+      if (S) render(S);
+      closeProfile();
+      toast('资料已保存 ✅');
+      if (!$('game').style.display || $('game').style.display === 'none') showLobby();
+      break;
     case 'error':
-      if (!S) { lobbyErr.textContent = m.text; }
-      else toast(m.text);
+      if (!me) { $('authErr').textContent = m.text; }
+      else { toast(m.text); if (!S && pendingHello) { pendingHello = null; setConnStatus('● 已连接', '#8ff0b0'); } }
       break;
   }
 }
 
-function toast(text){
-  const t = $('toast');
-  t.textContent = text;
-  t.classList.add('show');
-  clearTimeout(toast._tm);
-  toast._tm = setTimeout(() => t.classList.remove('show'), 2600);
-}
-
 /* ---------- 渲染 ---------- */
-function cardHTML(card, faceDown, size){
-  const cls = 'card' + (size === 'lg' ? ' lg' : '');
-  if (!card) return `<div class="${cls} placeholder"></div>`;
-  if (faceDown) return `<div class="${cls} back"></div>`;
-  const red = SUIT_IS_RED[card.s] ? ' red' : '';
-  return `<div class="${cls}${red}"><span class="corner">${RANK_LABEL[card.r]}<br>${SUITS[card.s]}</span><span class="big">${SUITS[card.s]}</span></div>`;
-}
-const asCard = a => a ? { r: a[0], s: a[1] } : null;
-
-function render(m){
-  renderSeats(m);
-  renderBoard(m);
-  renderHero(m);
-  renderLog(m);
-  renderScoreboard(m);
-  updateControls(m);
-  renderRoundPill(m);
-}
+function render(m){ renderSeats(m); renderBoard(m); renderHero(m); renderLog(m); renderScoreboard(m); updateControls(m); renderRoundPill(m); }
 
 function renderRoundPill(m){
   const el = $('roundPill');
@@ -472,33 +608,17 @@ function renderRoundPill(m){
   } else if (m.handNo > 0) {
     el.style.display = '';
     el.textContent = `第 ${m.handNo} 手`;
-  } else {
-    el.style.display = 'none';
-  }
+  } else el.style.display = 'none';
 }
 
-function renderScoreboard(m){
-  const rows = m.players.slice().sort((a, b) => b.stack - a.stack);
-  let html = `<table><tr><th>#</th><th>记分牌 · 盲注 10/20 · 初始 10000 · 允许欠分</th><th>积分</th><th>盈亏</th><th>身份</th></tr>`;
-  rows.forEach((p, i) => {
-    const delta = p.stack - 10000;
-    const roles = [];
-    if (m.sbSeat === p.seat && !p.out) roles.push('<span class="badge sb">小盲</span>');
-    if (m.bbSeat === p.seat && !p.out) roles.push('<span class="badge bb">大盲</span>');
-    if (p.dealer && m.sbSeat !== p.seat) roles.push('<span class="badge">庄</span>');
-    if (!p.connected && !p.out && m.state === 'playing') roles.push('<span class="badge">托管</span>');
-    if (p.out) roles.push('<span class="tag off">出局</span>');
-    if (p.isHost) roles.push('<span class="badge">房主</span>');
-    const deltaHtml = delta > 0 ? `<span class="badge up">+${delta}</span>`
-      : delta < 0 ? `<span class="badge down">${delta}</span>` : '±0';
-    html += `<tr class="${p.seat === m.you ? 'me' : ''}">
-      <td>${i + 1}</td><td>${p.name}</td><td><b>${p.stack}</b></td><td>${deltaHtml}</td><td>${roles.join('')}</td>
-    </tr>`;
-  });
-  html += '</table>';
-  if (m.riverLock) html += `<div style="font-size:12px;color:#ffe9a8;margin-top:6px">🏁 ${m.riverLocked ? '最后一手河牌圈：加注已锁定，只能跟注或弃牌' : '最后一手：河牌圈加注将锁定'}</div>`;
-  $('scoreboard').innerHTML = html;
+function cardHTML(card, faceDown, size){
+  const cls = 'card' + (size === 'lg' ? ' lg' : '');
+  if (!card) return `<div class="${cls} placeholder"></div>`;
+  if (faceDown) return `<div class="${cls} back"></div>`;
+  const red = SUIT_IS_RED[card.s] ? ' red' : '';
+  return `<div class="${cls}${red}"><span class="corner">${RANK_LABEL[card.r]}<br>${SUITS[card.s]}</span><span class="big">${SUITS[card.s]}</span></div>`;
 }
+const asCard = a => a ? { r: a[0], s: a[1] } : null;
 
 function renderSeats(m){
   let html = '';
@@ -514,18 +634,19 @@ function renderSeats(m){
     const tags = [];
     if (!p.out) {
       if (p.allIn) tags.push('<span class="tag allin">全下</span>');
-      if (p.revealed && p.handName) tags.push(`<span class="tag hand">${p.handName}</span>`);
+      if (p.revealed && p.handName) tags.push(`<span class="tag hand">${esc(p.handName)}</span>`);
       if (p.wonThisHand && p.wonTotal > 0) tags.push(`<span class="tag win">+${p.wonTotal}</span>`);
     }
     if (p.isHost) tags.push('<span class="tag host">房主</span>');
     if (!p.connected) tags.push('<span class="tag off">离线</span>');
     const dealer = p.dealer ? '<span class="dealer">D</span>' : '';
-    const cards = (p.out && !p.hole) ? '' :
-      p.hole ? p.hole.map(a => cardHTML(asCard(a), !p.revealed)).join('') : '';
+    const title = p.title ? `<span class="titlechip">${esc(p.title)}</span>` : '';
+    const cards = p.hole ? p.hole.map(a => cardHTML(asCard(a), !p.revealed)).join('') : '';
     const bet = (!p.out && p.bet > 0) ? `<div class="bet-pill">下注 ${p.bet}</div>` : '';
 
     html += `<div class="${cls.join(' ')}">
-      <div class="name">${dealer}${p.name} ${tags.join('')}</div>
+      ${avatarHTML(p, 42, 16)}
+      <div class="name">${dealer}${esc(p.name)}${title} ${tags.join('')}</div>
       <div class="cards">${cards}</div>
       <div class="stack">${p.out ? '已出局' : `积分 ${p.stack}${p.stack < 0 ? '（欠）' : ''}`}</div>
       ${bet}
@@ -545,33 +666,63 @@ function renderBoard(m){
 }
 
 function renderHero(m){
-  const me = m.players[m.you];
-  if (!me) return;
-  $('heroCards').innerHTML = me.hole ? me.hole.map(a => cardHTML(asCard(a), false, 'lg')).join('') : '';
-  $('heroArea').classList.toggle('active', m.myTurn);
-  $('heroArea').classList.toggle('winner', !!me.wonThisHand);
-
-  let html = `<div><b>${me.name}(你)</b>${me.dealer ? ' <span class="dealer">D</span>' : ''}${me.isHost ? ' <span class="tag host">房主</span>' : ''}${me.out ? ' · <span style="color:#f1998f">已出局</span>' : ''}</div>`;
-  html += `<div>积分 <b>${me.stack}</b>${me.stack < 0 ? ' · <span style="color:#f1998f">欠分</span>' : ''}${me.bet > 0 ? ` · 下注 <b>${me.bet}</b>` : ''}${(me.folded && !me.out) ? ' · 已弃牌' : ''}${me.waiting ? ' · 下一手入座' : ''}</div>`;
-  if (me.wonThisHand && me.wonTotal > 0) html += `<div style="color:#8ff0b0">赢得 +${me.wonTotal}</div>`;
-  if (m.board.length >= 3 && !me.folded && me.hole && me.hole.length === 2) {
-    const sc = bestHand(me.hole.map(asCard).concat(m.board.map(asCard)), m.mode);
+  const me_ = m.players[m.you];
+  if (!me_) return;
+  $('heroAv').outerHTML = avatarHTML(me_, 52, 20).replace('class="avx', 'id="heroAv" class="avx');
+  let html = `<div><b>${esc(me_.name)}（你）</b>${me_.dealer ? ' <span class="dealer">D</span>' : ''}${me_.isHost ? ' <span class="tag host">房主</span>' : ''}</div>`;
+  html += `<div>积分 <b>${me_.stack}</b>${me_.stack < 0 ? ' · <span style="color:#f1998f">欠分</span>' : ''}${me_.bet > 0 ? ` · 下注 <b>${me_.bet}</b>` : ''}${(me_.folded && !me_.out) ? ' · 已弃牌' : ''}${me_.waiting ? ' · 下一手入座' : ''}</div>`;
+  if (me_.wonThisHand && me_.wonTotal > 0) html += `<div style="color:#8ff0b0">赢得 +${me_.wonTotal}</div>`;
+  if (m.board.length >= 3 && !me_.folded && me_.hole && me_.hole.length === 2) {
+    const sc = bestHand(me_.hole.map(asCard).concat(m.board.map(asCard)), m.mode);
     html += `<div class="hand-hint">当前牌型：${handName(sc, m.mode)}</div>`;
   }
   $('heroMeta').innerHTML = html;
+  // 底牌画在 hero 里（沿用旧布局：牌显示在 meta 左侧）
+  const holeHtml = me_.hole ? me_.hole.map(a => cardHTML(asCard(a), false, 'lg')).join('') : '';
+  if (!$('heroCardsEl')) {
+    const d = document.createElement('div');
+    d.className = 'cards'; d.id = 'heroCardsEl';
+    $('heroArea').insertBefore(d, $('heroAv'));
+  }
+  $('heroCardsEl').innerHTML = holeHtml;
 }
 
 function renderLog(m){
-  $('log').innerHTML = m.log.map(l => `<div>${l}</div>`).join('');
+  $('log').innerHTML = m.log.map(l => `<div>${esc(l)}</div>`).join('');
   $('log').scrollTop = $('log').scrollHeight;
 }
 
 function renderChat(){
   $('chatMsgs').innerHTML = chatLog.slice(-80).map(c => {
-    if (c.sys) return `<div class="sys">${c.text}</div>`;
-    return `<div><span class="who">${c.from}：</span>${c.text}</div>`;
+    const av = c.avatar ? `<img src="${esc(c.avatar)}" alt="">` : `<span class="ph">${esc((c.from||'?')[0])}</span>`;
+    return `<div class="cmsg"><span class="avx">${av}</span><div class="body"><span class="who">${esc(c.from)}：</span>${esc(c.text)}</div></div>`;
   }).join('');
   $('chatMsgs').scrollTop = $('chatMsgs').scrollHeight;
+}
+
+function renderScoreboard(m){
+  const rows = m.players.slice().sort((a, b) => b.stack - a.stack);
+  let html = `<table><tr><th>#</th><th>记分牌 · 盲注 10/20 · 初始 10000 · 允许欠分</th><th>积分</th><th>盈亏</th><th>身份</th></tr>`;
+  rows.forEach((p, i) => {
+    const delta = p.stack - 10000;
+    const roles = [];
+    if (m.sbSeat === p.seat && !p.out) roles.push('<span class="badge sb">小盲</span>');
+    if (m.bbSeat === p.seat && !p.out) roles.push('<span class="badge bb">大盲</span>');
+    if (p.dealer && m.sbSeat !== p.seat) roles.push('<span class="badge">庄</span>');
+    if (!p.connected && !p.out && m.state === 'playing') roles.push('<span class="badge">托管</span>');
+    if (p.out) roles.push('<span class="tag off">出局</span>');
+    if (p.isHost) roles.push('<span class="badge">房主</span>');
+    const deltaHtml = delta > 0 ? `<span class="badge up">+${delta}</span>`
+      : delta < 0 ? `<span class="badge down">${delta}</span>` : '±0';
+    html += `<tr class="${p.seat === m.you ? 'me' : ''}">
+      <td>${i + 1}</td>
+      <td><span class="sbd">${avatarHTML(p, 26, 12)}<span>${esc(p.name)}</span>${p.title ? `<span class="titlechip">${esc(p.title)}</span>` : ''}</span></td>
+      <td><b>${p.stack}</b></td><td>${deltaHtml}</td><td>${roles.join('')}</td>
+    </tr>`;
+  });
+  html += '</table>';
+  if (m.riverLock) html += `<div style="font-size:12px;color:#ffe9a8;margin-top:6px">🏁 ${m.riverLocked ? '最后一手河牌圈：加注已锁定，只能跟注或弃牌' : '最后一手：河牌圈加注将锁定'}</div>`;
+  $('scoreboard').innerHTML = html;
 }
 
 function updateRaiseLabel(m){
@@ -579,37 +730,39 @@ function updateRaiseLabel(m){
 }
 
 function updateControls(m){
-  const me = m.players[m.you];
-  const isHost = me.isHost;
-
-  // 房主操作行：未开局或牌局结束时显示“开始”
+  const me_ = m.players[m.you];
+  const isHost = me_.isHost;
   $('modePill').textContent = m.mode === 'short' ? '短牌 36 张' : '标准 52 张';
 
-  if (m.state === 'playing') {
-    $('hostRow').style.display = 'none';
-  } else {
+  if (m.state === 'playing') $('hostRow').style.display = 'none';
+  else {
     $('hostRow').style.display = isHost ? 'flex' : 'none';
     $('btnStart').style.display = m.players.filter(p => p.connected && !p.out).length >= 2 ? '' : 'none';
     $('btnStart').textContent = m.state === 'over' && !m.gameOver ? '下一手 ▶' : '开始牌局 ▶';
     $('modeSwitch').value = m.mode;
     $('roundsSwitch').value = String(m.maxRounds);
   }
-  $('nextRow').style.display = 'none';
 
   if (m.myTurn) {
     let remain = '';
     if (m.turnEndsAt) {
       const sec = Math.max(0, Math.ceil((m.turnEndsAt - Date.now()) / 1000));
-      remain = `（剩 ${sec} 秒，超时按不跟处理）`;
+      remain = `（剩 ${sec} 秒）`;
     }
     $('statusMsg').textContent = `轮到你行动 ${remain}`;
     $('actionRow').style.display = 'flex';
-    const toCall = m.currentBet - me.bet;
+    const toCall = m.currentBet - me_.bet;
     $('btnCheck').style.display = toCall <= 0 ? '' : 'none';
     $('btnCall').style.display = toCall > 0 ? '' : 'none';
     $('btnCall').textContent = `跟注 ${toCall}`;
 
-    const minTo = m.currentBet + m.minRaise; // 最低加注 = 当前注 + 10
+    // 重置弃牌二次确认状态
+    foldArmed = false;
+    clearTimeout(foldArmTimer);
+    $('btnFold').textContent = '弃牌';
+    $('btnFold').classList.remove('armed');
+
+    const minTo = m.currentBet + m.minRaise;
     pendingRaise = Math.max(minTo, Math.round((pendingRaise || minTo) / 10) * 10);
     $('raiseInput').value = pendingRaise;
     $('raiseRow').style.display = 'flex';
@@ -621,112 +774,251 @@ function updateControls(m){
     const actorP = m.players[m.actor];
     const lockHint = m.riverLocked ? '｜🔒 加注已锁定' : '';
     if (m.state === 'playing' && actorP) {
-      $('statusMsg').textContent = `等待 ${actorP.name} 行动…${m.players[m.actor] && !actorP.connected ? '（托管中）' : ''}${lockHint}`;
+      $('statusMsg').textContent = `等待 ${esc(actorP.name)} 行动…${actorP.connected ? '' : '（托管中）'}${lockHint}`;
     } else if (m.gameOver) {
       const top = m.players.slice().sort((a,b)=>b.stack-a.stack)[0];
-      $('statusMsg').textContent = top ? `比赛结束！记分牌冠军：${top.name}（${top.stack}）。房主可重置筹码开新比赛。` : '比赛结束';
+      $('statusMsg').textContent = top ? `比赛结束！冠军：${esc(top.name)}（${top.stack}）。房主可重置积分再来。` : '比赛结束';
     } else if (m.state === 'over') {
       $('statusMsg').textContent = '本手结束，下一手即将开始…';
     } else if (m.state === 'idle') {
       $('statusMsg').textContent = isHost ? '人齐了就点“开始牌局”' : '等待房主开始牌局…';
-    } else {
-      $('statusMsg').textContent = '';
-    }
+    } else $('statusMsg').textContent = '';
   }
 }
 
-/* ---------- 交互 ---------- */
+/* ---------- 个人资料 ---------- */
+const FRAMES_DEF = [
+  { k:'none',   name:'无框',   need:'' },
+  { k:'copper', name:'铜框',   need:'玩 10 手' },
+  { k:'silver', name:'银框',   need:'玩 30 手' },
+  { k:'gold',   name:'金框',   need:'赢 20 手' },
+  { k:'royal',  name:'王者框', need:'赢 50 手' },
+];
+const TITLES_DEF = [
+  { k:'',      name:'无称号' },
+  { k:'新人',   name:'新人' },
+  { k:'常客',   name:'牌桌常客', need:'玩 30 手' },
+  { k:'神算子', name:'神算子',   need:'赢 10 手' },
+  { k:'大赢家', name:'大赢家',   need:'赢 30 手' },
+  { k:'赌神',   name:'赌神',     need:'赢 80 手' },
+];
+let editAvatar = '';
+
+function openProfile(){
+  send({ t: 'getProfile' });
+}
+function renderProfile(u){
+  $('pStats').textContent = `玩过 ${u.stats.hands} 手 · 赢 ${u.stats.wins} 手`;
+  $('pName').value = u.name;
+  $('pBio').value = u.bio || '';
+  editAvatar = u.avatar || '';
+  const pAv = $('pAv');
+  pAv.outerHTML = avatarHTML({ ...u, avatar: editAvatar }, 88, 34).replace('class="avx', 'id="pAv" class="avx');
+  const fg = $('frameGrid');
+  fg.innerHTML = FRAMES_DEF.map(f => {
+    const locked = !u.unlockedFrames.includes(f.k);
+    const sel = (u.frame || 'none') === f.k;
+    const demo = avatarHTML({ name: me.name, avatar: editAvatar, frame: f.k }, 30, 12);
+    return `<div class="opt ${sel ? 'on' : ''} ${locked ? 'lock' : ''}" data-frame="${f.k}">
+      ${demo}<div>${f.name}</div>${locked ? `<div style="color:#7f938a">🔒 ${f.need}</div>` : ''}</div>`;
+  }).join('');
+  const tg = $('titleGrid');
+  tg.innerHTML = TITLES_DEF.map(t => {
+    const locked = !u.unlockedTitles.includes(t.k);
+    const sel = (u.title || '') === t.k;
+    return `<div class="opt ${sel ? 'on' : ''} ${locked ? 'lock' : ''}" data-title="${esc(t.k)}">
+      <div style="font-size:15px;padding:6px 0">${t.name === '无称号' ? '—' : esc(t.name)}</div><div>${esc(t.name)}</div>${locked ? `<div style="color:#7f938a">🔒 ${t.need || ''}</div>` : ''}</div>`;
+  }).join('');
+  fg.querySelectorAll('.opt').forEach(el => el.addEventListener('click', () => {
+    if (el.classList.contains('lock')) { toast('还没解锁，多打几手吧！'); return; }
+    fg.querySelectorAll('.opt').forEach(x => x.classList.remove('on'));
+    el.classList.add('on');
+  }));
+  tg.querySelectorAll('.opt').forEach(el => el.addEventListener('click', () => {
+    if (el.classList.contains('lock')) { toast('还没解锁，多赢几手吧！'); return; }
+    tg.querySelectorAll('.opt').forEach(x => x.classList.remove('on'));
+    el.classList.add('on');
+  }));
+  $('profileModal').classList.add('show');
+}
+function closeProfile(){ $('profileModal').classList.remove('show'); }
+
+function saveProfile(){
+  const frame = ($('frameGrid').querySelector('.opt.on') || {}).dataset?.frame || 'none';
+  const title = ($('titleGrid').querySelector('.opt.on') || {}).dataset?.title ?? '';
+  send({
+    t: 'setProfile',
+    name: $('pName').value.trim(),
+    bio: $('pBio').value.trim(),
+    avatar: editAvatar,
+    frame, title,
+  });
+}
+
+function handleAvatarFile(file){
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const g = c.getContext('2d');
+      const scale = Math.max(128 / img.width, 128 / img.height);
+      g.drawImage(img, (128 - img.width * scale) / 2, (128 - img.height * scale) / 2, img.width * scale, img.height * scale);
+      editAvatar = c.toDataURL('image/jpeg', 0.82);
+      const pAv = $('pAv');
+      pAv.outerHTML = avatarHTML({ name: me.name, avatar: editAvatar, frame: (me.frame||'none') }, 88, 34).replace('class="avx', 'id="pAv" class="avx');
+      toast('头像已选择，点“保存”生效');
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+/* ---------- 交互绑定 ---------- */
 function act(a){ send({ t: 'act', act: a }); }
+function setRaiseTo(v){
+  const m = S; if (!m) return;
+  const minTo = m.currentBet + m.minRaise;
+  v = Math.max(minTo, Math.round(v / 10) * 10);
+  pendingRaise = v;
+  $('raiseInput').value = v;
+  updateRaiseLabel(m);
+}
 
 function bindUI(){
+  /* 认证 */
+  const setTab = mode => {
+    authMode = mode;
+    $('tabLogin').classList.toggle('on', mode === 'login');
+    $('tabRegister').classList.toggle('on', mode === 'register');
+    $('authInvite').style.display = mode === 'register' ? 'block' : 'none';
+    $('btnAuthGo').textContent = mode === 'login' ? '登 录' : '注 册';
+    $('authErr').textContent = '';
+  };
+  $('tabLogin').addEventListener('click', () => setTab('login'));
+  $('tabRegister').addEventListener('click', () => setTab('register'));
+  const doAuth = () => {
+    $('authErr').textContent = '';
+    const name = $('authName').value.trim();
+    const password = $('authPass').value;
+    if (!connectReady()) { $('authErr').textContent = '正在连接服务器…'; connect(); setTimeout(doAuth, 600); return; }
+    send(authMode === 'login'
+      ? { t: 'login', name, password }
+      : { t: 'register', name, password, invite: $('authInvite').value.trim() });
+    clearTimeout(handleMsg._fb);
+    handleMsg._fb = setTimeout(() => { if (!me) $('authErr').textContent = '连接超时，请检查网络后重试'; }, 8000);
+  };
+  $('btnAuthGo').addEventListener('click', doAuth);
+  $('authPass').addEventListener('keydown', e => { if (e.key === 'Enter') doAuth(); });
+
+  /* 大厅 */
   $('btnCreate').addEventListener('click', () => {
-    lobbyErr.textContent = '';
-    myName = $('nameInput').value.trim();
-    if (!myName) { lobbyErr.textContent = '请先输入名字'; return; }
-    setConnStatus('连接服务器中…', '#e0a53a');
-    pendingHello = { t: 'create', name: myName, mode: $('modeSelect').value, maxRounds: +$('roundsSelect').value };
-    connect();
-    // 兜底：8 秒仍没进房则提示网络问题
-    clearTimeout(handleMsg._fallback);
-    handleMsg._fallback = setTimeout(() => {
-      if (!S) { pendingHello = null; setConnStatus('未连接', '#f1998f'); lobbyErr.textContent = '连接超时：请检查网络后重试'; }
-    }, 8000);
+    pendingHello = { t: 'create', mode: $('modeSelect').value, maxRounds: +$('roundsSelect').value };
+    send(pendingHello); pendingHello = null;
   });
   $('btnJoin').addEventListener('click', () => {
-    lobbyErr.textContent = '';
-    myName = $('nameInput').value.trim();
     const code = $('roomInput').value.trim().toUpperCase();
-    if (!myName) { lobbyErr.textContent = '请先输入名字'; return; }
-    if (!code) { lobbyErr.textContent = '请输入房间码'; return; }
-    setConnStatus('连接服务器中…', '#e0a53a');
-    pendingHello = { t: 'join', room: code, name: myName };
-    connect();
-    clearTimeout(handleMsg._fallback);
-    handleMsg._fallback = setTimeout(() => {
-      if (!S) { pendingHello = null; setConnStatus('未连接', '#f1998f'); lobbyErr.textContent = '连接超时：请检查网络后重试'; }
-    }, 8000);
+    if (!code) { toast('请输入房间码'); return; }
+    pendingHello = { t: 'join', room: code };
+    send(pendingHello); pendingHello = null;
   });
   $('roomInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnJoin').click(); });
+  const logout = () => {
+    token = ''; me = null; S = null; myRoomCode = '';
+    localStorage.removeItem('poker_token');
+    try { ws.close(); } catch (e) {}
+    setView('auth');
+    setConnStatus('未登录', '#f1998f');
+  };
+  $('btnLogoutL').addEventListener('click', logout);
+  $('btnLogoutG').addEventListener('click', logout);
+  $('btnProfile').addEventListener('click', openProfile);
+  $('btnProfile2').addEventListener('click', openProfile);
 
-  $('btnFold').addEventListener('click', () => act({ type: 'fold' }));
+  /* 资料 */
+  $('btnProfileCancel').addEventListener('click', closeProfile);
+  $('btnProfileSave').addEventListener('click', saveProfile);
+  $('avatarFile').addEventListener('change', e => handleAvatarFile(e.target.files[0]));
+
+  /* 行动 */
+  $('btnFold').addEventListener('click', () => {
+    if (!foldArmed) {  // 二次确认防误触
+      foldArmed = true;
+      $('btnFold').textContent = '再点一次确认弃牌';
+      $('btnFold').classList.add('armed');
+      clearTimeout(foldArmTimer);
+      foldArmTimer = setTimeout(() => { foldArmed = false; $('btnFold').textContent = '弃牌'; $('btnFold').classList.remove('armed'); }, 2000);
+      return;
+    }
+    foldArmed = false;
+    clearTimeout(foldArmTimer);
+    $('btnFold').textContent = '弃牌';
+    $('btnFold').classList.remove('armed');
+    act({ type: 'fold' });
+  });
   $('btnCheck').addEventListener('click', () => act({ type: 'check' }));
   $('btnCall').addEventListener('click', () => act({ type: 'call' }));
   $('btnRaise').addEventListener('click', () => act({ type: 'raise', amount: pendingRaise }));
 
-  const setRaiseTo = v => {
-    const m = S; if (!m) return;
-    const minTo = m.currentBet + m.minRaise;
-    v = Math.max(minTo, Math.round(v / 10) * 10);
-    pendingRaise = v;
-    $('raiseInput').value = v;
-    updateRaiseLabel(m);
-  };
-  const quickRaise = n => { const m = S; if (m) setRaiseTo(m.currentBet + n); };
+  const quickRaise = n => setRaiseTo(S.currentBet + n);
   $('b10').addEventListener('click', () => quickRaise(10));
   $('b20').addEventListener('click', () => quickRaise(20));
   $('b50').addEventListener('click', () => quickRaise(50));
   $('b100').addEventListener('click', () => quickRaise(100));
   $('raiseInput').addEventListener('input', () => {
-    const m = S; if (!m) return;
-    const minTo = m.currentBet + m.minRaise;
+    if (!S) return;
+    const minTo = S.currentBet + S.minRaise;
     pendingRaise = Math.max(minTo, Math.round((+$('raiseInput').value || minTo) / 10) * 10);
-    updateRaiseLabel(m);
+    updateRaiseLabel(S);
   });
   $('btnAllIn').addEventListener('click', () => {
-    const m = S; if (!m) return;
-    const me = m.players[m.you];
-    const allTo = me.bet + me.stack;
-    if (allTo <= m.currentBet) act({ type: 'call' }); // 剩余分不够跟注 → 直接全跟（欠分）
+    const me_ = S.players[S.you];
+    const allTo = me_.bet + me_.stack;
+    if (allTo <= S.currentBet) act({ type: 'call' });
     else setRaiseTo(allTo);
   });
 
+  /* 房主 */
   $('btnStart').addEventListener('click', () => send({ t: 'start' }));
   $('btnRestart').addEventListener('click', () => send({ t: 'restart' }));
   $('modeSwitch').addEventListener('change', e => send({ t: 'setMode', mode: e.target.value }));
   $('roundsSwitch').addEventListener('change', e => send({ t: 'setConfig', maxRounds: +e.target.value }));
-  // 每秒刷新行动倒计时
-  setInterval(() => {
-    if (S && S.myTurn && S.turnEndsAt) {
-      const sec = Math.max(0, Math.ceil((S.turnEndsAt - Date.now()) / 1000));
-      $('statusMsg').textContent = `轮到你行动（剩 ${sec} 秒，超时按不跟处理）`;
-    }
-  }, 1000);
-  $('btnLeave').addEventListener('click', () => {
-    location.reload();
-  });
 
-  const sendChat = () => {
+  /* 聊天 + 表情 */
+  const EMOJIS = ['😀','😂','😅','🥲','😎','🤔','😱','😭','😤','😝','🤑','🤝','👍','👎','👌','🙏','💪','🔥','🎉','💯','♠️','♥️','♦️','♣️','🃏','💰','🍺','🥂','🎲','🫡'];
+  const ep = $('emojiPanel');
+  ep.innerHTML = EMOJIS.map(e => `<button type="button">${e}</button>`).join('');
+  $('btnEmoji').addEventListener('click', () => { emojiOpen = !emojiOpen; ep.style.display = emojiOpen ? 'grid' : 'none'; });
+  ep.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     const inp = $('chatInput');
-    const text = inp.value.trim();
+    inp.value = (inp.value + b.textContent).slice(0, 200);
+    inp.focus();
+  }));
+  const sendChat = () => {
+    const text = $('chatInput').value.trim();
     if (!text) return;
     send({ t: 'chat', text });
-    inp.value = '';
+    $('chatInput').value = '';
   };
   $('btnSend').addEventListener('click', sendChat);
   $('chatInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
+
+  /* 每秒刷新倒计时 */
+  setInterval(() => {
+    if (S && S.myTurn && S.turnEndsAt) {
+      const sec = Math.max(0, Math.ceil((S.turnEndsAt - Date.now()) / 1000));
+      $('statusMsg').textContent = `轮到你行动（剩 ${sec} 秒）`;
+    }
+  }, 1000);
 }
+function connectReady(){ return ws && ws.readyState === 1; }
 
 bindUI();
+/* 页面加载：已有 token 则自动登录 */
+if (token) { setConnStatus('登录中…', '#e0a53a'); connect(); }
+else setView('auth');
 </script>
 </body>
 </html>

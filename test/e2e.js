@@ -15,15 +15,29 @@ class Bot {
     this.ws = new WebSocket(URL);
     this.state = null;
     this.chatCount = 0;
-    this.ready = new Promise(res => { this.ws.on('open', res); });
+    this.errMsg = null;
+    let authDone;
+    this.ready = new Promise(res => { authDone = res; });
+    let triedLogin = false;
+    this.ws.on('open', () => {
+      this.ws.send(JSON.stringify({ t: 'register', name: this.name, password: 'pass1234' }));
+    });
     this.ws.on('message', raw => {
       const m = JSON.parse(raw.toString());
+      if (m.t === 'authOk') { this.me = m.user; authDone(); }
+      if (m.t === 'error') {
+        this.errMsg = m.text;
+        if (!triedLogin && /已存在|已被注册|已有/.test(m.text)) {
+          triedLogin = true;
+          this.ws.send(JSON.stringify({ t: 'login', name: this.name, password: 'pass1234' }));
+        }
+      }
       if (m.t === 'state') this.state = m;
       if (m.t === 'chat') this.chatCount++;
     });
   }
-  create(mode, maxRounds) { this.ws.send(JSON.stringify({ t: 'create', name: this.name, mode, maxRounds })); }
-  join(room) { this.ws.send(JSON.stringify({ t: 'join', room, name: this.name })); }
+  create(mode, maxRounds) { this.ws.send(JSON.stringify({ t: 'create', mode, maxRounds })); }
+  join(room) { this.ws.send(JSON.stringify({ t: 'join', room })); }
   act(a) { this.ws.send(JSON.stringify({ t: 'act', act: a })); }
   start() { this.ws.send(JSON.stringify({ t: 'start' })); }
   chat(text) { this.ws.send(JSON.stringify({ t: 'chat', text })); }

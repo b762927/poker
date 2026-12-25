@@ -8,12 +8,66 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
 const PORT = parseInt(process.env.PORT, 10) || parseInt(process.argv[2], 10) || 8090;
 const TURN_MS = 30000;       // 每回合行动限时 30 秒（超时不跟：有注弃牌、无注过牌）
 const AUTONEXT_MS = 7000;    // 一手结束后自动开始下一手的等待
 const MAX_PLAYERS = 6;
+
+/* ============ 账号系统：users.json 持久化 + scrypt 加盐哈希 ============ */
+const DATA_FILE = path.join(__dirname, 'users.json');
+let store = { inviteCode: process.env.INVITE_CODE || '', users: [] };
+try { store = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) { /* 首次运行 */ }
+const usersById = new Map(store.users.map(u => [u.id, u]));
+function saveUsers(){
+  try { fs.writeFileSync(DATA_FILE, JSON.stringify(store)); }
+  catch (e) { console.error('保存 users.json 失败:', e.message); }
+}
+const sessions = new Map(); // token -> userId（内存态，重启后需重新登录）
+function hashPassword(pw, salt){ return crypto.scryptSync(String(pw), salt, 32).toString('hex'); }
+function newToken(){ return crypto.randomBytes(24).toString('hex'); }
+function findUserByName(name){ return store.users.find(u => u.name === name); }
+function checkPassword(u, pw){
+  const h = Buffer.from(hashPassword(pw, u.salt), 'hex');
+  const s = Buffer.from(u.passHash, 'hex');
+  return h.length === s.length && crypto.timingSafeEqual(h, s);
+}
+function publicUser(u){
+  return { id: u.id, name: u.name, avatar: u.avatar || '', bio: u.bio || '', stats: u.stats || { hands: 0, wins: 0 } };
+}
+const NAME_RE = /^[一-龥A-Za-z0-9_]{2,12}$/;
+const AVATAR_RE = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/;
+
+/* ---- 头像框 / 称号：按战绩解锁（服务端权威校验） ---- */
+const FRAMES = {
+  none:   { name: '无框',   need: () => true },
+  copper: { name: '铜框',   need: s => s.hands >= 10 },
+  silver: { name: '银框',   need: s => s.hands >= 30 },
+  gold:   { name: '金框',   need: s => s.wins >= 20 },
+  royal:  { name: '王者框', need: s => s.wins >= 50 },
+};
+const TITLES = {
+  '':     { name: '无称号',   need: () => true },
+  新人:   { name: '新人',     need: () => true },
+  常客:   { name: '牌桌常客', need: s => s.hands >= 30 },
+  神算子: { name: '神算子',   need: s => s.wins >= 10 },
+  大赢家: { name: '大赢家',   need: s => s.wins >= 30 },
+  赌神:   { name: '赌神',     need: s => s.wins >= 80 },
+};
+function unlockedKeys(defs, stats){
+  return Object.keys(defs).filter(k => defs[k].need(stats || { hands: 0, wins: 0 }));
+}
+function publicUser(u){
+  return {
+    id: u.id, name: u.name, avatar: u.avatar || '', bio: u.bio || '',
+    frame: u.frame || 'none', title: u.title || '',
+    stats: u.stats || { hands: 0, wins: 0 },
+    unlockedFrames: unlockedKeys(FRAMES, u.stats),
+    unlockedTitles: unlockedKeys(TITLES, u.stats),
+  };
+}
 
 /* ============ 牌型评估（与客户端同一套规则） ============ */
 const CAT_NAMES = {
@@ -101,6 +155,8 @@ function newRoomCode(){
 function makeSeat(name, idx){
   return {
     name, idx,
+    userId: null,
+    avatar: '', frame: 'none', title: '',
     ws: null,
     stack: START_STACK,
     hole: [],
@@ -182,6 +238,9 @@ function publicPlayer(room, p, seat){
   return {
     seat: p.idx,
     name: p.name,
+    avatar: p.avatar || '',
+    frame: p.frame || 'none',
+    title: p.title || '',
     stack: p.stack,
     bet: p.bet,
     committed: p.committed,
@@ -552,6 +611,23 @@ function finishHand(room){
   room.actor = -1;
   room.currentBet = 0;
   room.handEnded = true;
+  // 战绩统计（等待入座者不计）+ 成就解锁提示
+  const UNLOCK_AT = [[10,0,'铜框'],[30,0,'银框'],[0,10,'神算子'],[0,20,'金框'],[0,30,'大赢家'],[0,50,'王者框'],[0,80,'赌神']];
+  for (const p of room.players) {
+    if (p.waiting) continue;
+    const u = usersById.get(p.userId);
+    if (u) {
+      const h0 = u.stats.hands, w0 = u.stats.wins;
+      u.stats.hands++;
+      if (p.wonThisHand) u.stats.wins++;
+      for (const [hh, ww, name] of UNLOCK_AT) {
+        if ((h0 < hh && u.stats.hands >= hh) || (w0 < ww && u.stats.wins >= ww)) {
+          sendNotice(room, `🎉 ${p.name} 解锁新装扮「${name}」，去个人资料戴上吧`);
+        }
+      }
+      saveUsers();
+    }
+  }
   for (const p of room.players) {
     p.bet = 0;
     p.hasActed = false;
@@ -611,18 +687,24 @@ function restartGame(room){
 }
 
 /* ============ 连接处理 ============ */
-function cleanName(s){
-  return String(s || '').replace(/\s+/g, ' ').trim().slice(0, 12) || '玩家';
+function room2Seat(ws){
+  const room = rooms.get(ws.roomCode);
+  if (!room || ws.seat === undefined) return null;
+  return room.players[ws.seat] || null;
 }
-function joinRoom(ws, room, name){
-  name = cleanName(name);
-  // 重连：同名且掉线的座位直接接管
-  const back = room.players.find(p => p.name === name && !p.ws);
+function joinRoom(ws, room, user){
+  // 重连：同一账号直接接管原座位（旧连接若还在则断开）
+  const back = room.players.find(p => p.userId === user.id);
   if (back) {
+    if (back.ws && back.ws !== ws) { try { back.ws.close(); } catch (e) { /* ignore */ } }
     back.ws = ws;
+    back.name = user.name;
+    back.avatar = user.avatar || '';
+    back.frame = user.frame || 'none';
+    back.title = user.title || '';
     ws.seat = back.idx;
     ws.roomCode = room.code;
-    addLog(room, `${name} 重新连接`);
+    addLog(room, `${user.name} 重新连接`);
     safeSend(ws, { t: 'welcome', room: room.code, seat: back.idx, mode: room.mode });
     broadcast(room);
     return;
@@ -632,7 +714,11 @@ function joinRoom(ws, room, name){
     return;
   }
   const idx = room.players.length;
-  const p = makeSeat(name, idx);
+  const p = makeSeat(user.name, idx);
+  p.userId = user.id;
+  p.avatar = user.avatar || '';
+  p.frame = user.frame || 'none';
+  p.title = user.title || '';
   p.ws = ws;
   if (room.hostSeat === -1) room.hostSeat = idx;
   // 手牌进行中加入：下一手生效
@@ -640,9 +726,9 @@ function joinRoom(ws, room, name){
     p.waiting = true;
     p.folded = true;
     p.hasActed = true;
-    addLog(room, `${name} 加入房间，下一手入座`);
+    addLog(room, `${user.name} 加入房间，下一手入座`);
   } else {
-    addLog(room, `${name} 加入房间`);
+    addLog(room, `${user.name} 加入房间`);
   }
   room.players.push(p);
   ws.seat = idx;
@@ -651,7 +737,41 @@ function joinRoom(ws, room, name){
   broadcast(room);
 }
 
-const wss = new WebSocketServer({ noServer: true });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 512 * 1024 });
+
+function handleRegister(ws, m){
+  const name = String(m.name || '').trim();
+  const password = String(m.password || '');
+  if (!NAME_RE.test(name)) return safeSend(ws, { t: 'error', text: '用户名需 2~12 位（中文/字母/数字/下划线）' });
+  if (password.length < 4) return safeSend(ws, { t: 'error', text: '密码至少 4 位' });
+  if (store.inviteCode && String(m.invite || '') !== store.inviteCode) return safeSend(ws, { t: 'error', text: '邀请码不正确，请联系房主获取' });
+  if (findUserByName(name)) return safeSend(ws, { t: 'error', text: '用户名已被注册，请切换到登录' });
+  const salt = crypto.randomBytes(8).toString('hex');
+  const u = {
+    id: crypto.randomBytes(8).toString('hex'),
+    name, salt, passHash: hashPassword(password, salt),
+    avatar: '', bio: '', frame: 'none', title: '',
+    stats: { hands: 0, wins: 0 },
+    created: Date.now(),
+  };
+  store.users.push(u);
+  usersById.set(u.id, u);
+  saveUsers();
+  const token = newToken();
+  sessions.set(token, u.id);
+  ws.user = u;
+  safeSend(ws, { t: 'authOk', token, user: publicUser(u) });
+}
+function handleLogin(ws, m){
+  const name = String(m.name || '').trim();
+  const password = String(m.password || '');
+  const u = findUserByName(name);
+  if (!u || !checkPassword(u, password)) return safeSend(ws, { t: 'error', text: '用户名或密码不正确' });
+  const token = newToken();
+  sessions.set(token, u.id);
+  ws.user = u;
+  safeSend(ws, { t: 'authOk', token, user: publicUser(u) });
+}
 
 wss.on('connection', (ws, req) => {
   ws.on('message', raw => {
@@ -659,17 +779,61 @@ wss.on('connection', (ws, req) => {
     try { m = JSON.parse(raw.toString()); } catch (e) { return; }
     if (!m || typeof m.t !== 'string') return;
 
+    /* ---- 账号：注册 / 登录 / 恢复会话 ---- */
+    if (m.t === 'register') return handleRegister(ws, m);
+    if (m.t === 'login') return handleLogin(ws, m);
+    if (m.t === 'auth') {
+      const uid = typeof m.token === 'string' ? sessions.get(m.token) : null;
+      const u = uid && usersById.get(uid);
+      if (!u) { safeSend(ws, { t: 'authFail', text: '登录已过期，请重新登录' }); return; }
+      ws.user = u;
+      safeSend(ws, { t: 'authOk', token: m.token, user: publicUser(u) });
+      return;
+    }
+
+    /* ---- 登录守卫：其余所有指令都要求已登录 ---- */
+    if (!ws.user) { safeSend(ws, { t: 'error', text: '请先登录' }); return; }
+
     // 未入座的指令：创建 / 加入
     if (m.t === 'create') {
       const room = newRoom(m.mode, m.maxRounds);
-      joinRoom(ws, room, m.name);
+      joinRoom(ws, room, ws.user);
       return;
     }
     if (m.t === 'join') {
       const code = String(m.room || '').trim().toUpperCase();
       const room = rooms.get(code);
       if (!room) { safeSend(ws, { t: 'error', text: '房间不存在，请核对房间码' }); return; }
-      joinRoom(ws, room, m.name);
+      joinRoom(ws, room, ws.user);
+      return;
+    }
+    if (m.t === 'setProfile') {      const u = ws.user;
+      if (typeof m.bio === 'string') u.bio = m.bio.slice(0, 30);
+      if (typeof m.avatar === 'string') {
+        if (m.avatar === '') u.avatar = '';
+        else if (AVATAR_RE.test(m.avatar) && m.avatar.length <= 150000) u.avatar = m.avatar;
+        else { safeSend(ws, { t: 'error', text: '头像格式不支持或过大（需小于 110KB）' }); return; }
+      }
+      if (typeof m.name === 'string') {
+        const name = m.name.trim();
+        if (name !== u.name) {
+          if (!NAME_RE.test(name)) { safeSend(ws, { t: 'error', text: '用户名需 2~12 位（中文/字母/数字/下划线）' }); return; }
+          if (findUserByName(name)) { safeSend(ws, { t: 'error', text: '该用户名已被使用' }); return; }
+          u.name = name;
+        }
+      }
+      if (typeof m.frame === 'string' && FRAMES[m.frame] && unlockedKeys(FRAMES, u.stats).includes(m.frame)) u.frame = m.frame;
+      if (typeof m.title === 'string' && TITLES[m.title] && unlockedKeys(TITLES, u.stats).includes(m.title)) u.title = m.title;
+      saveUsers();
+      const p = room2Seat(ws);
+      if (p) { p.name = u.name; p.avatar = u.avatar; p.frame = u.frame; p.title = u.title; }
+      safeSend(ws, { t: 'profileOk', user: publicUser(u) });
+      const room = rooms.get(ws.roomCode);
+      if (room) broadcast(room);
+      return;
+    }
+    if (m.t === 'getProfile') {
+      safeSend(ws, { t: 'profileOk', user: publicUser(ws.user) });
       return;
     }
 
@@ -723,7 +887,7 @@ wss.on('connection', (ws, req) => {
         const text = String(m.text || '').slice(0, 200).trim();
         if (!text) break;
         const p = room.players[seat];
-        const entry = { from: p.name, text, ts: Date.now() };
+        const entry = { from: p.name, avatar: p.avatar || '', text, ts: Date.now() };
         room.chat.push(entry);
         if (room.chat.length > 100) room.chat.shift();
         for (const q of room.players) {
