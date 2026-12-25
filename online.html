@@ -43,6 +43,11 @@
   .avx.f-silver{border-color:#cfd6dd;box-shadow:0 0 10px rgba(207,214,221,.5)}
   .avx.f-gold{border-color:#ffd257;box-shadow:0 0 12px rgba(255,210,87,.55)}
   .avx.f-royal{border-color:#b48cff;box-shadow:0 0 6px #b48cff,0 0 14px rgba(180,140,255,.6),inset 0 0 4px rgba(180,140,255,.5)}
+  .avx.f-supreme{border-color:#ffe27a;animation:supremeGlow 1.4s ease-in-out infinite}
+  @keyframes supremeGlow{
+    0%,100%{box-shadow:0 0 6px #ffd257,0 0 12px rgba(255,210,87,.45),inset 0 0 4px rgba(255,210,87,.3)}
+    50%{box-shadow:0 0 16px #ffe98a,0 0 30px rgba(255,190,60,.85),inset 0 0 8px rgba(255,220,120,.7)}
+  }
   .titlechip{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;
     background:linear-gradient(135deg,#4a3b78,#6b4fa8);color:#efe6ff;margin-left:4px;vertical-align:middle;white-space:nowrap}
 
@@ -788,11 +793,12 @@ function updateControls(m){
 
 /* ---------- 个人资料 ---------- */
 const FRAMES_DEF = [
-  { k:'none',   name:'无框',   need:'' },
-  { k:'copper', name:'铜框',   need:'玩 10 手' },
-  { k:'silver', name:'银框',   need:'玩 30 手' },
-  { k:'gold',   name:'金框',   need:'赢 20 手' },
-  { k:'royal',  name:'王者框', need:'赢 50 手' },
+  { k:'none',    name:'无框',   need:'' },
+  { k:'copper',  name:'铜框',   need:'玩 10 手' },
+  { k:'silver',  name:'银框',   need:'玩 30 手' },
+  { k:'gold',    name:'金框',   need:'赢 20 手' },
+  { k:'royal',   name:'王者框', need:'赢 50 手' },
+  { k:'supreme', name:'至尊闪光框', need:'赢 100 手' },
 ];
 const TITLES_DEF = [
   { k:'',      name:'无称号' },
@@ -801,6 +807,7 @@ const TITLES_DEF = [
   { k:'神算子', name:'神算子',   need:'赢 10 手' },
   { k:'大赢家', name:'大赢家',   need:'赢 30 手' },
   { k:'赌神',   name:'赌神',     need:'赢 80 手' },
+  { k:'至尊赌神', name:'至尊赌神', need:'赢 100 手' },
 ];
 let editAvatar = '';
 

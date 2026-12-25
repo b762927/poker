@@ -42,11 +42,12 @@ const AVATAR_RE = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/;
 
 /* ---- 头像框 / 称号：按战绩解锁（服务端权威校验） ---- */
 const FRAMES = {
-  none:   { name: '无框',   need: () => true },
-  copper: { name: '铜框',   need: s => s.hands >= 10 },
-  silver: { name: '银框',   need: s => s.hands >= 30 },
-  gold:   { name: '金框',   need: s => s.wins >= 20 },
-  royal:  { name: '王者框', need: s => s.wins >= 50 },
+  none:    { name: '无框',   need: () => true },
+  copper:  { name: '铜框',   need: s => s.hands >= 10 },
+  silver:  { name: '银框',   need: s => s.hands >= 30 },
+  gold:    { name: '金框',   need: s => s.wins >= 20 },
+  royal:   { name: '王者框', need: s => s.wins >= 50 },
+  supreme: { name: '至尊闪光框', need: s => s.wins >= 100 },
 };
 const TITLES = {
   '':     { name: '无称号',   need: () => true },
@@ -55,6 +56,7 @@ const TITLES = {
   神算子: { name: '神算子',   need: s => s.wins >= 10 },
   大赢家: { name: '大赢家',   need: s => s.wins >= 30 },
   赌神:   { name: '赌神',     need: s => s.wins >= 80 },
+  至尊赌神: { name: '至尊赌神', need: s => s.wins >= 100 },
 };
 function unlockedKeys(defs, stats){
   return Object.keys(defs).filter(k => defs[k].need(stats || { hands: 0, wins: 0 }));
