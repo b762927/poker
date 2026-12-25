@@ -15,14 +15,14 @@ class Bot {
     this.ready = new Promise(res => { authDone = res; });
     let triedLogin = false;
     this.ws.on('open', () => {
-      this.ws.send(JSON.stringify({ t: 'register', name: this.name, password: 'pass1234' }));
+      this.ws.send(JSON.stringify({ t: 'register', account: this.name, name: this.name, password: 'pass1234' }));
     });
     this.ws.on('message', raw => {
       const m = JSON.parse(raw.toString());
-      if (m.t === 'authOk') authDone();
-      if (m.t === 'error' && !triedLogin && /已存在|已被注册|已有/.test(m.text)) {
+      if (m.t === 'authOk') { this.token = m.token; authDone(); }
+      if (m.t === 'error' && !triedLogin) {
         triedLogin = true;
-        this.ws.send(JSON.stringify({ t: 'login', name: this.name, password: 'pass1234' }));
+        this.ws.send(JSON.stringify({ t: 'login', account: this.name, password: 'pass1234' }));
       }
       if (m.t === 'state') this.state = m;
     });
@@ -70,7 +70,7 @@ class Bot {
     await sleep(8000); // 等待 8 秒确认不会自动开第 4 手
     assert(bots[0].state.handNo === 3, '比赛结束后不应自动开新手');
     const sum = bots[0].state.players.reduce((a, p) => a + p.stack, 0);
-    assert(sum === 30000, `记分牌总和应守恒 30000，实际 ${sum}`);
+    assert(sum === 1500, `记分牌总和应守恒 1500，实际 ${sum}`);
     if (errors.length) { console.error('失败:\n' + errors.join('\n')); process.exit(1); }
     console.log('轮数结算测试通过 ✅ 1轮=3手，打满自动结算');
     process.exit(0);

@@ -21,14 +21,33 @@ const DATA_FILE = path.join(__dirname, 'users.json');
 let store = { inviteCode: process.env.INVITE_CODE || '', users: [] };
 try { store = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) { /* 首次运行 */ }
 const usersById = new Map(store.users.map(u => [u.id, u]));
+// 一次性迁移：老账号补 account 字段（等于注册时的名字）
+let _migrated = false;
+for (const u of store.users) { if (!u.account) { u.account = u.name; _migrated = true; } }
+if (_migrated) saveUsers();
 function saveUsers(){
   try { fs.writeFileSync(DATA_FILE, JSON.stringify(store)); }
   catch (e) { console.error('保存 users.json 失败:', e.message); }
 }
-const sessions = new Map(); // token -> userId（内存态，重启后需重新登录）
+/* ============ 会话持久化：服务器重启后 token 依然有效（自动登录） ============ */
+const SESSIONS_FILE = path.join(__dirname, 'sessions.json');
+let sessions = new Map(); // token -> userId
+try {
+  const saved = JSON.parse(fs.readFileSync(SESSIONS_FILE, 'utf8'));
+  for (const [k, v] of Object.entries(saved)) sessions.set(k, v);
+} catch (e) { /* 首次运行 */ }
+const emoteState = new Map(); // userId -> 投掷频率状态
+function saveSessions(){
+  try {
+    // 上限 800 条：超出时丢弃最早的会话
+    while (sessions.size > 800) sessions.delete(sessions.keys().next().value);
+    fs.writeFileSync(SESSIONS_FILE, JSON.stringify(Object.fromEntries(sessions)));
+  } catch (e) { console.error('保存 sessions.json 失败:', e.message); }
+}
 function hashPassword(pw, salt){ return crypto.scryptSync(String(pw), salt, 32).toString('hex'); }
 function newToken(){ return crypto.randomBytes(24).toString('hex'); }
 function findUserByName(name){ return store.users.find(u => u.name === name); }
+function findUserByAccount(acc){ return store.users.find(u => u.account === acc); }
 function checkPassword(u, pw){
   const h = Buffer.from(hashPassword(pw, u.salt), 'hex');
   const s = Buffer.from(u.passHash, 'hex');
@@ -37,7 +56,8 @@ function checkPassword(u, pw){
 function publicUser(u){
   return { id: u.id, name: u.name, avatar: u.avatar || '', bio: u.bio || '', stats: u.stats || { hands: 0, wins: 0 } };
 }
-const NAME_RE = /^[一-龥A-Za-z0-9_]{2,12}$/;
+const NAME_RE = /^[一-龥A-Za-z0-9_]{2,12}$/;   // 昵称
+const ACC_RE = /^[A-Za-z0-9_]{4,16}$/;         // 登录账号（独立于昵称，永不变）
 const AVATAR_RE = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/;
 
 /* ---- 头像框 / 称号：按战绩解锁（服务端权威校验） ---- */
@@ -141,7 +161,7 @@ function handName(score, mode){
 }
 
 /* ============ 房间与游戏状态 ============ */
-const SB = 10, BB = 20, START_STACK = 10000, MIN_BET = 10;
+const SB = 1, BB = 2, START_STACK = 500, MIN_BET = 1;
 const rooms = new Map(); // code -> room
 
 function newRoomCode(){
@@ -181,6 +201,8 @@ function newRoom(mode, maxRounds){
     riverLock: false,      // 最后一手河牌圈锁定加注
     riverRaised: false,
     raisesThisRound: 0,    // 本圈加注次数（防无限拉锯）
+    maxBet: 50,            // 每手单注上限（0 = 不限，房主可调）
+    turnMs: TURN_MS,       // 每步行动限时（房主可调）
     hostSeat: -1,
     players: [],          // 按座位顺序
     deck: [],
@@ -282,7 +304,8 @@ function stateFor(room, seat){
     bbSeat: room.bbSeat,
     riverLock: room.riverLock,
     riverLocked: room.riverLock && room.riverRaised,
-    turnEndsAt: room.pending ? room.pending.startedAt + TURN_MS : 0,
+    turnEndsAt: room.pending ? room.pending.startedAt + (room.turnMs || TURN_MS) : 0,
+    maxBet: room.maxBet,
     pot: totalCommitted(room),
     board: room.board.map(c => [c.r, c.s]),
     myTurn: !!(me && room.state === 'playing' && room.actor === seat && !room.handEnded),
@@ -352,7 +375,9 @@ function applyAction(room, p, act){
       applyAction(room, p, { type: 'call' });
       return;
     }
-    let raiseTo = Math.max(Math.round(+act.amount || 0), room.currentBet + MIN_BET); // 最低投注 10
+    let raiseTo = Math.max(Math.round(+act.amount || 0), room.currentBet + MIN_BET); // 最低投注 1
+    if (room.maxBet > 0 && raiseTo > room.maxBet) raiseTo = room.maxBet; // 每手单注上限
+    if (raiseTo <= room.currentBet) { applyAction(room, p, { type: 'call' }); return; }
     const prevBet = room.currentBet;
     const add = raiseTo - p.bet;
     p.stack -= add; p.bet = raiseTo; p.committed += add;
@@ -389,7 +414,7 @@ function waitForAction(room, seat, token){
       if (room.pending !== pending || room.token !== token) return;
       addLog(room, `${p.name} 超时，自动${room.currentBet - p.bet > 0 ? "弃牌" : "过牌"}`);
       pending.finish(autoAct(room, p));
-    }, TURN_MS);
+    }, room.turnMs || TURN_MS);
     // 每隔几秒重播一次状态：防止客户端漏收“轮到你”的广播（如手机锁屏、消息丢失）
     pending.rebcast = setInterval(() => {
       if (room.pending !== pending || room.token !== token) { clearInterval(pending.rebcast); return; }
@@ -742,16 +767,19 @@ function joinRoom(ws, room, user){
 const wss = new WebSocketServer({ noServer: true, maxPayload: 512 * 1024 });
 
 function handleRegister(ws, m){
-  const name = String(m.name || '').trim();
+  const account = String(m.account || '').trim();
+  const name = String(m.name || '').trim() || account; // 未填昵称时用账号当昵称
   const password = String(m.password || '');
-  if (!NAME_RE.test(name)) return safeSend(ws, { t: 'error', text: '用户名需 2~12 位（中文/字母/数字/下划线）' });
+  if (!ACC_RE.test(account)) return safeSend(ws, { t: 'error', text: '账号需 4~16 位字母/数字/下划线' });
+  if (!NAME_RE.test(name)) return safeSend(ws, { t: 'error', text: '昵称需 2~12 位（中文/字母/数字/下划线）' });
   if (password.length < 4) return safeSend(ws, { t: 'error', text: '密码至少 4 位' });
   if (store.inviteCode && String(m.invite || '') !== store.inviteCode) return safeSend(ws, { t: 'error', text: '邀请码不正确，请联系房主获取' });
-  if (findUserByName(name)) return safeSend(ws, { t: 'error', text: '用户名已被注册，请切换到登录' });
+  if (findUserByAccount(account)) return safeSend(ws, { t: 'error', text: '账号已被注册，请切换到登录' });
+  if (findUserByName(name)) return safeSend(ws, { t: 'error', text: '昵称已被使用，换一个吧' });
   const salt = crypto.randomBytes(8).toString('hex');
   const u = {
     id: crypto.randomBytes(8).toString('hex'),
-    name, salt, passHash: hashPassword(password, salt),
+    account, name, salt, passHash: hashPassword(password, salt),
     avatar: '', bio: '', frame: 'none', title: '',
     stats: { hands: 0, wins: 0 },
     created: Date.now(),
@@ -761,16 +789,19 @@ function handleRegister(ws, m){
   saveUsers();
   const token = newToken();
   sessions.set(token, u.id);
+  saveSessions();
   ws.user = u;
   safeSend(ws, { t: 'authOk', token, user: publicUser(u) });
 }
 function handleLogin(ws, m){
-  const name = String(m.name || '').trim();
+  const account = String(m.account || '').trim();
   const password = String(m.password || '');
-  const u = findUserByName(name);
-  if (!u || !checkPassword(u, password)) return safeSend(ws, { t: 'error', text: '用户名或密码不正确' });
+  // 支持账号或旧昵称登录
+  const u = store.users.find(x => x.account === account || x.name === account);
+  if (!u || !checkPassword(u, password)) return safeSend(ws, { t: 'error', text: '账号或密码不正确' });
   const token = newToken();
   sessions.set(token, u.id);
+  saveSessions();
   ws.user = u;
   safeSend(ws, { t: 'authOk', token, user: publicUser(u) });
 }
@@ -871,6 +902,14 @@ wss.on('connection', (ws, req) => {
       }
       case 'setConfig': {
         if (room.hostSeat === seat && !room.handRunning) {
+          if (m.maxBet !== undefined) {
+            room.maxBet = Math.max(0, Math.min(1000000, parseInt(m.maxBet, 10) || 0));
+            addLog(room, room.maxBet > 0 ? `每手单注上限设为 ${room.maxBet}` : '每手单注上限：不限');
+          }
+          if (m.turnMs !== undefined) {
+            room.turnMs = Math.max(5000, Math.min(120000, parseInt(m.turnMs, 10) || 30000));
+            addLog(room, `每步行动限时设为 ${room.turnMs / 1000} 秒`);
+          }
           const n = Math.max(0, Math.min(99, parseInt(m.maxRounds, 10) || 0));
           room.maxRounds = n;
           const est = n > 0 ? `（约 ${n * Math.max(1, room.roundSize || room.players.length)} 手）` : '';
@@ -894,6 +933,32 @@ wss.on('connection', (ws, req) => {
         if (room.chat.length > 100) room.chat.shift();
         for (const q of room.players) {
           if (q.ws) safeSend(q.ws, { t: 'chat', ...entry });
+        }
+        break;
+      }
+      case 'emote': {
+        // 点击头像投掷：花/蛋/番茄。频率约 1 秒 1 次，连投 10 次冷却 30 秒
+        const EMOJI_OK = ['flower', 'egg', 'tomato'];
+        const to = parseInt(m.seat, 10);
+        const kind = String(m.kind || '');
+        if (!EMOJI_OK.includes(kind)) break;
+        if (!(to >= 0 && to < room.players.length) || to === seat) break;
+        const target = room.players[to];
+        const me_ = room.players[seat];
+        if (!target || !me_) break;
+        const now = Date.now();
+        const st = emoteState.get(ws.user.id) || { count: 0, last: 0, cd: 0 };
+        if (now < st.cd) { safeSend(ws, { t: 'notice', text: '投掷太频繁，冷却中…' }); break; }
+        if (now - st.last > 1500) st.count = 0;
+        st.count++; st.last = now;
+        if (st.count > 10) {
+          st.cd = now + 30000; st.count = 0;
+          safeSend(ws, { t: 'notice', text: '连续投掷 10 次，冷却 30 秒' });
+          break;
+        }
+        emoteState.set(ws.user.id, st);
+        for (const q of room.players) {
+          if (q.ws) safeSend(q.ws, { t: 'emote', fromSeat: seat, toSeat: to, kind, fromName: me_.name, toName: target.name, ts: now });
         }
         break;
       }

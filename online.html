@@ -9,7 +9,7 @@
   html,body{margin:0;padding:0}
   body{
     background:radial-gradient(circle at 50% -10%, #22352b 0%, #101613 60%, #0a0d0b 100%);
-    color:#e8e4d8;
+    color:#e8e4d8;overflow-x:hidden;
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
     min-height:100vh;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;
   }
@@ -179,6 +179,12 @@
   .chat-input{display:flex;border-top:1px solid rgba(255,255,255,.07);align-items:center}
   .chat-input input{flex:1;background:transparent;border:none;color:#e8e4d8;padding:9px 12px;font-size:14px;outline:none;min-width:0}
   .chat-input button{background:#243129;color:#cfe0d2;font-size:14px;padding:10px 16px;border-radius:0}
+  .chatbox.collapsed .chat-msgs,.chatbox.collapsed .chat-input,.chatbox.collapsed .emoji-panel{display:none}
+  .chatbox.collapsed{min-height:0}
+  .emote-menu{position:fixed;background:#1d2822;border:1px solid #3a4a3e;border-radius:12px;padding:6px;display:flex;gap:4px;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  .emote-menu button{background:none;border:none;font-size:26px;padding:6px 8px;border-radius:8px}
+  .emote-menu button:hover{background:#2c3a30}
+  .fly-emoji{position:fixed;font-size:26px;z-index:80;pointer-events:none;transition:all .7s cubic-bezier(.4,0,.85,1)}
 
   .scoreboard{margin-top:12px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 14px;font-size:13px;overflow-x:auto}
   .scoreboard table{width:100%;border-collapse:collapse;min-width:420px}
@@ -235,9 +241,15 @@
     .hero-meta{font-size:12px;min-width:120px}
     .controls{margin-top:6px;gap:6px}
     #actionRow button{min-height:42px;font-size:15px}
-    .log,.chat-msgs{height:70px}
+    .log,.chat-msgs{height:56px}
     .bottom{margin-top:6px;gap:8px}
-    .scoreboard{padding:6px 10px;font-size:12px}
+    .log{flex:1 1 44%}
+    .chatbox{flex:1 1 44%}
+    .scoreboard{display:none}
+    #actionRow{gap:8px}
+    #actionRow button{min-width:72px;padding:11px 12px}
+    .raise-row input{width:84px}
+    .bottom,.controls,.row{max-width:100%}
   }
   #game:fullscreen{background:radial-gradient(circle at 50% -10%, #22352b 0%, #101613 60%, #0a0d0b 100%);overflow-y:auto;padding-top:8px}
 
@@ -272,13 +284,15 @@
     <button id="tabLogin" class="on">登录</button>
     <button id="tabRegister">注册</button>
   </div>
-  <input type="text" id="authName" maxlength="12" placeholder="用户名（2~12位）" />
+  <input type="text" id="authAcc" maxlength="16" placeholder="登录账号（4~16位字母/数字）" style="text-transform:none" />
+  <input type="text" id="authNick" maxlength="12" placeholder="游戏昵称（选填，默认同账号）" style="display:none" />
   <input type="password" id="authPass" maxlength="32" placeholder="密码（至少4位）" />
   <input type="text" id="authInvite" maxlength="16" placeholder="邀请码（房间设置后必填）" style="display:none" />
   <div class="btnrow"><button class="primary" id="btnAuthGo">登 录</button></div>
   <div class="err" id="authErr"></div>
   <div class="tip">
-    · 注册一个账号即可永久使用，战绩（手数/胜场）会自动累积<br>
+    · 注册账号 + 昵称，战绩（手数/胜场）自动累积；改名不影响账号<br>
+    · 登录一次后会自动保持登录，刷新/重开都无需重输<br>
     · 解锁头像框和称号：多打牌、多赢牌！<br>
     · 只有登录的账号才能进入牌桌，陌生人无法乱入
   </div>
@@ -316,7 +330,7 @@
     <button class="ghost" id="btnJoin">加入房间</button>
   </div>
   <div class="tip">
-    创建房间后把<b style="color:#ffd257">房间码</b>发给朋友加入；一轮 = 每位玩家各当一次小盲；每步限时 30 秒。
+    创建房间后把<b style="color:#ffd257">房间码</b>发给朋友加入；初始 500 分 · 盲注 1/2 · 单注上限 50（房主可调）· 每步限时 30 秒（房主可调）。
   </div>
 </div>
 
@@ -362,10 +376,11 @@
     <div class="row raise-row" id="raiseRow" style="display:none">
       <span class="raise-label">加注到</span>
       <input type="number" id="raiseInput" step="10" min="10" inputmode="numeric" />
+      <button id="b2" class="ghost small">2</button>
+      <button id="b5" class="ghost small">5</button>
       <button id="b10" class="ghost small">10</button>
       <button id="b20" class="ghost small">20</button>
       <button id="b50" class="ghost small">50</button>
-      <button id="b100" class="ghost small">100</button>
       <button id="btnAllIn" class="danger small">全下</button>
     </div>
     <div class="row" id="hostRow" style="display:none">
@@ -383,13 +398,24 @@
         <option value="10">10 轮</option>
         <option value="0">不限</option>
       </select>
+      <select id="capSwitch" style="background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:9px;padding:10px">
+        <option value="50">单注上限 50</option>
+        <option value="100">上限 100</option>
+        <option value="500">上限 500</option>
+        <option value="0">单注不限</option>
+      </select>
+      <select id="turnSwitch" style="background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:9px;padding:10px">
+        <option value="15000">限时 15 秒</option>
+        <option value="30000">限时 30 秒</option>
+        <option value="60000">限时 60 秒</option>
+      </select>
     </div>
   </div>
 
   <div class="bottom">
     <div class="log" id="log"></div>
     <div class="chatbox">
-      <div class="chat-head"><span>聊天</span><button class="chat-emoji" id="btnEmoji">😊</button></div>
+      <div class="chat-head"><span>聊天</span><span><button class="chat-emoji" id="btnChatToggle" title="收起/展开">▾</button><button class="chat-emoji" id="btnEmoji">😊</button></span></div>
       <div class="emoji-panel" id="emojiPanel" style="display:none"></div>
       <div class="chat-msgs" id="chatMsgs"></div>
       <div class="chat-input">
@@ -636,6 +662,19 @@ function handleMsg(m){
     case 'notice':
       toast(m.text);
       break;
+    case 'emote': {
+      const EMOJI_MAP = { flower: '🌹', egg: '🥚', tomato: '🍅' };
+      const emo = EMOJI_MAP[m.kind] || '🌸';
+      if (S) {
+        const from = S.players[m.fromSeat], to = S.players[m.toSeat];
+        if (from && to) {
+          chatLog.push({ from: from.name, avatar: from.avatar, text: `${emo} 扔向 ${to.name}` });
+          renderChat();
+        }
+      }
+      window.flyEmoji(seatDom(m.fromSeat), seatDom(m.toSeat), emo);
+      break;
+    }
     case 'profileOk':
       me = m.user;
       if (S) render(S);
@@ -706,7 +745,7 @@ function renderSeats(m){
     const cards = p.hole ? p.hole.map(a => cardHTML(asCard(a), !p.revealed)).join('') : '';
     const bet = (!p.out && p.bet > 0) ? `<div class="bet-pill">下注 ${p.bet}</div>` : '';
 
-    html += `<div class="${cls.join(' ')}">
+    html += `<div class="${cls.join(' ')}" id="seat${p.seat}" data-seat="${p.seat}">
       ${avatarHTML(p, 42, 16)}
       <div class="name">${dealer}${esc(p.name)}${title} ${tags.join('')}</div>
       <div class="cards">${cards}</div>
@@ -764,9 +803,9 @@ function renderChat(){
 
 function renderScoreboard(m){
   const rows = m.players.slice().sort((a, b) => b.stack - a.stack);
-  let html = `<table><tr><th>#</th><th>记分牌 · 盲注 10/20 · 初始 10000 · 允许欠分</th><th>积分</th><th>盈亏</th><th>身份</th></tr>`;
+  let html = `<table><tr><th>#</th><th>记分牌 · 盲注 1/2 · 初始 500 · 单注上限 ${m.maxBet > 0 ? m.maxBet : '不限'}${m.turnMs ? ' · 限时' + Math.round(m.turnMs/1000) + '秒' : ''}</th><th>积分</th><th>盈亏</th><th>身份</th></tr>`;
   rows.forEach((p, i) => {
-    const delta = p.stack - 10000;
+    const delta = p.stack - 500;
     const roles = [];
     if (m.sbSeat === p.seat && !p.out) roles.push('<span class="badge sb">小盲</span>');
     if (m.bbSeat === p.seat && !p.out) roles.push('<span class="badge bb">大盲</span>');
@@ -803,6 +842,8 @@ function updateControls(m){
     $('btnStart').textContent = m.state === 'over' && !m.gameOver ? '下一手 ▶' : '开始牌局 ▶';
     $('modeSwitch').value = m.mode;
     $('roundsSwitch').value = String(m.maxRounds);
+    $('capSwitch').value = String(m.maxBet == null ? 50 : m.maxBet);
+    $('turnSwitch').value = String(m.turnMs == null ? 30000 : m.turnMs);
   }
 
   if (m.myTurn) {
@@ -958,6 +999,7 @@ function bindUI(){
     $('tabLogin').classList.toggle('on', mode === 'login');
     $('tabRegister').classList.toggle('on', mode === 'register');
     $('authInvite').style.display = mode === 'register' ? 'block' : 'none';
+    $('authNick').style.display = mode === 'register' ? 'block' : 'none';
     $('btnAuthGo').textContent = mode === 'login' ? '登 录' : '注 册';
     $('authErr').textContent = '';
   };
@@ -965,12 +1007,12 @@ function bindUI(){
   $('tabRegister').addEventListener('click', () => setTab('register'));
   const doAuth = () => {
     $('authErr').textContent = '';
-    const name = $('authName').value.trim();
+    const account = $('authAcc').value.trim();
     const password = $('authPass').value;
     if (!connectReady()) { $('authErr').textContent = '正在连接服务器…'; connect(); setTimeout(doAuth, 600); return; }
     send(authMode === 'login'
-      ? { t: 'login', name, password }
-      : { t: 'register', name, password, invite: $('authInvite').value.trim() });
+      ? { t: 'login', account, password }
+      : { t: 'register', account, name: $('authNick').value.trim(), password, invite: $('authInvite').value.trim() });
     clearTimeout(handleMsg._fb);
     handleMsg._fb = setTimeout(() => { if (!me) $('authErr').textContent = '连接超时，请检查网络后重试'; }, 8000);
   };
@@ -1061,11 +1103,12 @@ function bindUI(){
   $('btnCall').addEventListener('click', () => act({ type: 'call' }));
   $('btnRaise').addEventListener('click', () => act({ type: 'raise', amount: pendingRaise }));
 
-  const quickRaise = n => setRaiseTo(S.currentBet + n);
+  const quickRaise = n => setRaiseTo(Math.max(n, S.currentBet + 1));
+  $('b2').addEventListener('click', () => quickRaise(2));
+  $('b5').addEventListener('click', () => quickRaise(5));
   $('b10').addEventListener('click', () => quickRaise(10));
   $('b20').addEventListener('click', () => quickRaise(20));
   $('b50').addEventListener('click', () => quickRaise(50));
-  $('b100').addEventListener('click', () => quickRaise(100));
   $('raiseInput').addEventListener('input', () => {
     if (!S) return;
     const minTo = S.currentBet + S.minRaise;
@@ -1084,12 +1127,19 @@ function bindUI(){
   $('btnRestart').addEventListener('click', () => send({ t: 'restart' }));
   $('modeSwitch').addEventListener('change', e => send({ t: 'setMode', mode: e.target.value }));
   $('roundsSwitch').addEventListener('change', e => send({ t: 'setConfig', maxRounds: +e.target.value }));
+  $('capSwitch').addEventListener('change', e => send({ t: 'setConfig', maxBet: +e.target.value }));
+  $('turnSwitch').addEventListener('change', e => send({ t: 'setConfig', turnMs: +e.target.value }));
 
   /* 聊天 + 表情 */
   const EMOJIS = ['😀','😂','😅','🥲','😎','🤔','😱','😭','😤','😝','🤑','🤝','👍','👎','👌','🙏','💪','🔥','🎉','💯','♠️','♥️','♦️','♣️','🃏','💰','🍺','🥂','🎲','🫡'];
   const ep = $('emojiPanel');
   ep.innerHTML = EMOJIS.map(e => `<button type="button">${e}</button>`).join('');
   $('btnEmoji').addEventListener('click', () => { emojiOpen = !emojiOpen; ep.style.display = emojiOpen ? 'grid' : 'none'; });
+  $('btnChatToggle').addEventListener('click', () => {
+    const box = document.querySelector('.chatbox');
+    box.classList.toggle('collapsed');
+    $('btnChatToggle').textContent = box.classList.contains('collapsed') ? '▸' : '▾';
+  });
   ep.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     const inp = $('chatInput');
     inp.value = (inp.value + b.textContent).slice(0, 200);
@@ -1103,6 +1153,64 @@ function bindUI(){
   };
   $('btnSend').addEventListener('click', sendChat);
   $('chatInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
+
+  /* 转屏后复位滚动位置，避免错位 */
+  window.addEventListener('orientationchange', () => setTimeout(() => window.scrollTo(0, 0), 350));
+  window.addEventListener('resize', () => { if (document.fullscreenElement) window.scrollTo(0, 0); });
+
+  /* 投掷：点击别人头像弹菜单 */
+  const emoteMenu = document.createElement('div');
+  emoteMenu.className = 'emote-menu';
+  emoteMenu.style.display = 'none';
+  emoteMenu.innerHTML = `<button data-k="flower">🌹</button><button data-k="egg">🥚</button><button data-k="tomato">🍅</button>`;
+  document.body.appendChild(emoteMenu);
+  let emoteTargetSeat = -1;
+  emoteMenu.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    if (emoteTargetSeat >= 0) send({ t: 'emote', seat: emoteTargetSeat, kind: b.dataset.k });
+    emoteMenu.style.display = 'none';
+  }));
+  document.addEventListener('click', e => {
+    const av = e.target.closest && e.target.closest('.seat .avx, .scoreboard .avx');
+    if (av) {
+      const host = av.closest('[data-seat]');
+      if (host) {
+        const seatNum = +host.dataset.seat;
+        if (S && seatNum !== S.you) {
+          e.stopPropagation();
+          emoteTargetSeat = seatNum;
+          emoteMenu.style.left = Math.min(e.clientX, window.innerWidth - 180) + 'px';
+          emoteMenu.style.top = Math.min(e.clientY + 6, window.innerHeight - 60) + 'px';
+          emoteMenu.style.display = 'flex';
+          return;
+        }
+      }
+    }
+    emoteMenu.style.display = 'none';
+  }, true);
+  const seatDom = seat => {
+    if (!S) return null;
+    if (seat === S.you) return $('heroAv');
+    const el = $('seat' + seat);
+    return el ? el.querySelector('.avx') : null;
+  };
+  window.flyEmoji = (fromEl, toEl, emoji) => {
+    if (!fromEl || !toEl) return;
+    const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
+    const el = document.createElement('div');
+    el.className = 'fly-emoji';
+    el.textContent = emoji;
+    el.style.left = (a.left + a.width / 2 - 14) + 'px';
+    el.style.top = (a.top + a.height / 2 - 14) + 'px';
+    document.body.appendChild(el);
+    requestAnimationFrame(() => {
+      el.style.left = (b.left + b.width / 2 - 14) + 'px';
+      el.style.top = (b.top + b.height / 2 - 14) + 'px';
+      el.style.opacity = '0.15';
+      el.style.transform = 'scale(1.7)';
+    });
+    setTimeout(() => el.remove(), 800);
+  };
+  const _fly = window.flyEmoji;
 
   /* 每秒刷新倒计时 */
   setInterval(() => {

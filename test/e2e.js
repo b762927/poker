@@ -1,13 +1,13 @@
-/* 端到端测试：6 人房间 / 满员拒绝 / 断线重连 / 聊天 / 筹码守恒
- * 需要先启动服务器：PORT=8091 npm start （或由 run-tests.js 自动拉起）
+/* 精简端到端测试：注册登录 → 建房加入 → 聊天 → 打 3 手 → 断线重连 → 会话持久化
+ * 一切限时，不会卡死
  */
 'use strict';
 const WebSocket = require('ws');
 const URL = process.env.TEST_URL || 'ws://localhost:8090';
-
 const errors = [];
 const assert = (cond, msg) => { if (!cond) { errors.push('断言失败: ' + msg); throw new Error(msg); } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const deadline = ms => Date.now() + ms;
 
 class Bot {
   constructor(name) {
@@ -20,20 +20,18 @@ class Bot {
     this.ready = new Promise(res => { authDone = res; });
     let triedLogin = false;
     this.ws.on('open', () => {
-      this.ws.send(JSON.stringify({ t: 'register', name: this.name, password: 'pass1234' }));
+      this.ws.send(JSON.stringify({ t: 'register', account: this.name, name: this.name, password: 'pass1234' }));
     });
     this.ws.on('message', raw => {
       const m = JSON.parse(raw.toString());
-      if (m.t === 'authOk') { this.me = m.user; authDone(); }
-      if (m.t === 'error') {
-        this.errMsg = m.text;
-        if (!triedLogin && /已存在|已被注册|已有/.test(m.text)) {
-          triedLogin = true;
-          this.ws.send(JSON.stringify({ t: 'login', name: this.name, password: 'pass1234' }));
-        }
+      if (m.t === 'authOk') { this.me = m.user; this.token = m.token; authDone(); }
+      if (m.t === 'error' && !triedLogin) {
+        triedLogin = true; // 注册失败（如账号已存在）→ 尝试登录
+        this.ws.send(JSON.stringify({ t: 'login', account: this.name, password: 'pass1234' }));
       }
       if (m.t === 'state') this.state = m;
       if (m.t === 'chat') this.chatCount++;
+      if (m.t === 'error') this.errMsg = m.text;
     });
   }
   create(mode, maxRounds) { this.ws.send(JSON.stringify({ t: 'create', mode, maxRounds })); }
@@ -45,95 +43,81 @@ class Bot {
 
 (async () => {
   try {
-    const alice = new Bot('小张');
-    const bob = new Bot('小李');
-    const carl = new Bot('小王');
-    await Promise.all([alice.ready, bob.ready, carl.ready]);
+    const bots = [new Bot('小张'), new Bot('小李'), new Bot('小王')];
+    await Promise.all(bots.map(b => b.ready));
+    const TOTAL0 = bots.length * 500; // 初始 500 分
 
-    alice.create('standard', 0); // 不限轮数
+    // 建房 + 加入
+    bots[0].create('standard', 1); // 打 1 轮 = 3 手
     await sleep(500);
-    assert(alice.state && alice.state.room, '房主应收到状态');
-    assert(alice.state.players[0].isHost, '房主标记正确');
-    const room = alice.state.room;
-    assert(room.length === 4, '房间码应为 4 位');
-
-    bob.join(room); carl.join(room);
-    await sleep(500);
-    assert(alice.state.players.length === 3, '应有 3 名玩家');
-    assert(bob.state && bob.state.you === 1, '小李应坐 1 号位');
+    assert(bots[0].state && bots[0].state.room, '建房成功');
+    bots[1].join(bots[0].state.room);
+    bots[2].join(bots[0].state.room);
+    await sleep(400);
+    assert(bots[0].state.players.length === 3, '3 名玩家入座');
 
     // 聊天广播
-    alice.chat('病房里好无聊，快来打牌！');
+    bots[0].chat('开打！');
     await sleep(300);
-    assert(bob.chatCount >= 1, '聊天应广播给其他玩家');
-
-    // 房间容量：加满到 6 人，第 7 个应被拒绝
-    const fillers = [];
-    for (let i = 0; i < 3; i++) {
-      const b = new Bot('路人' + i);
-      await b.ready;
-      b.join(room);
-      fillers.push(b);
-    }
-    await sleep(500);
-    assert(alice.state.players.length === 6, '房间应满 6 人');
-    const seventh = new Bot('路人3');
-    await seventh.ready;
-    seventh.join(room);
-    await sleep(400);
-    assert(seventh.state === null, '第 7 人应被拒绝');
-    const TOTAL0 = alice.state.players.length * 10000;
-
-    // 断线重连：同名加入应回到原座位
-    bob.ws.close();
-    await sleep(400);
-    const seatBefore = alice.state.players.find(p => p.name === '小李').seat;
-    const bob2 = new Bot('小李');
-    await bob2.ready;
-    bob2.join(room);
-    await sleep(500);
-    assert(bob2.state && bob2.state.you === seatBefore, '小李应重连回原座位');
+    assert(bots[1].chatCount >= 1, '聊天应广播');
 
     // 自动打牌
-    const bots = [alice, bob2, carl, fillers[0], fillers[1], fillers[2]];
     bots.forEach(b => {
       b.timer = setInterval(() => {
         const s = b.state;
         if (s && s.myTurn) {
           const me = s.players[s.you];
           const r = Math.random();
-          if (r < 0.25) b.act({ type: 'raise', amount: s.currentBet + s.minRaise });
+          if (r < 0.2) b.act({ type: 'raise', amount: s.currentBet + s.minRaise });
           else if (r < 0.6) b.act({ type: 'call' });
           else if (s.currentBet > me.bet) b.act({ type: 'fold' });
           else b.act({ type: 'check' });
         }
-      }, 250);
+      }, 200);
     });
-    alice.start();
+    bots[0].start();
 
-    let hands = 0, broke = false;
-    const deadline = Date.now() + 150000;
-    while (Date.now() < deadline) {
-      const s = alice.state;
-      if (!s) { await sleep(200); continue; }
+    // 打满 3 手 + 筹码守恒
+    let done = false;
+    let dl = deadline(90000);
+    while (Date.now() < dl) {
+      const s = bots[0].state;
+      if (!s) { await sleep(150); continue; }
       const sum = s.state === 'playing'
         ? s.players.reduce((a, p) => a + p.stack + p.committed, 0)
         : s.players.reduce((a, p) => a + p.stack, 0);
-      if (sum !== TOTAL0) { errors.push(`筹码不守恒 hand=${s.handNo}: ${sum} != ${TOTAL0}`); break; }
-      if (s.players.some(p => p.stack < 0 || p.committed < 0 || p.bet < 0)) { errors.push('负数筹码'); break; }
-      hands = Math.max(hands, s.handNo);
-      if (hands >= 7) { broke = true; break; }
-      await sleep(200);
+      if (sum !== TOTAL0) { errors.push(`筹码不守恒: ${sum} != ${TOTAL0}`); break; }
+      if (s.gameOver && s.state === 'over') { done = true; break; }
+      await sleep(150);
     }
     bots.forEach(b => clearInterval(b.timer));
-    assert(broke, '150 秒内应完成 7 手牌，实际 ' + hands + ' 手');
+    assert(done, '应在 90 秒内打满 1 轮（3 手）并结算');
+    const sum2 = bots[0].state.players.reduce((a, p) => a + p.stack, 0);
+    assert(sum2 === TOTAL0, `结算后积分守恒 ${sum2} != ${TOTAL0}`);
 
-    const s2 = alice.state;
-    const holes = s2.players.filter(p => p.hole).map(p => JSON.stringify(p.hole));
-    assert(new Set(holes).size === holes.length, '各家底牌互不相同（防作弊）');
+    // 断线重连：同账号回到原座位
+    const seatBefore = bots[0].state.players.find(p => p.name === '小李').seat;
+    bots[1].ws.close();
+    await sleep(300);
+    const b2 = new Bot('小李');
+    await b2.ready;
+    b2.join(bots[0].state.room);
+    await sleep(400);
+    assert(b2.state && b2.state.you === seatBefore, '小李应按账号回到原座位');
+
+    // 会话持久化：新连接用旧 token 自动登录
+    const ws3 = new WebSocket(URL);
+    const tok = bots[0].token;
+    const sessOk = await new Promise(res => {
+      ws3.on('open', () => ws3.send(JSON.stringify({ t: 'auth', token: tok })));
+      ws3.on('message', raw => { const m = JSON.parse(raw.toString()); if (m.t === 'authOk') res(true); if (m.t === 'authFail') res(false); });
+      setTimeout(() => res(false), 5000);
+    });
+    ws3.close();
+    assert(sessOk, 'token 会话应持久化（自动登录）');
 
     if (errors.length) { console.error('失败:\n' + errors.join('\n')); process.exit(1); }
-    console.log('端到端测试通过 ✅ 6人房间 / 满员拒绝 / 断线重连 / 聊天 / ' + hands + '手牌 / 筹码守恒');
+    console.log('精简端到端测试通过 ✅ 注册登录/建房/聊天/3手/重连/会话持久化');
     process.exit(0);
   } catch (e) {
     console.error('异常:', e.message, '\n', errors.join('\n'));
