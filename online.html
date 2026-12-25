@@ -215,6 +215,32 @@
   .modal .btnrow{display:flex;gap:10px;margin-top:14px}
   .modal .btnrow button{flex:1}
 
+  /* ===== 手机横屏优化 ===== */
+  @media (orientation:landscape) and (max-height:520px){
+    .wrap{padding:6px 10px 16px}
+    header{margin-bottom:4px}
+    .table{min-height:270px;border-radius:90px;padding:10px 22px 12px}
+    .ai-row{min-height:110px}
+    .seat{width:128px;padding:5px 8px 7px}
+    .seat .avx{width:32px;height:32px}
+    .seat .cards{min-height:48px;margin:3px 0}
+    .card{width:31px;height:45px}
+    .card .corner{font-size:9px;top:2px;left:3px}
+    .card .big{font-size:16px}
+    .card.lg{width:40px;height:58px}
+    .card.lg .corner{font-size:11px}
+    .card.lg .big{font-size:22px}
+    .hero .avx{width:40px;height:40px}
+    .hero{padding:6px 14px}
+    .hero-meta{font-size:12px;min-width:120px}
+    .controls{margin-top:6px;gap:6px}
+    #actionRow button{min-height:42px;font-size:15px}
+    .log,.chat-msgs{height:70px}
+    .bottom{margin-top:6px;gap:8px}
+    .scoreboard{padding:6px 10px;font-size:12px}
+  }
+  #game:fullscreen{background:radial-gradient(circle at 50% -10%, #22352b 0%, #101613 60%, #0a0d0b 100%);overflow-y:auto;padding-top:8px}
+
   .toast{
     position:fixed;top:16px;left:50%;transform:translateX(-50%);
     background:#2b3a2f;border:1px solid #4a5c4e;color:#e8e4d8;font-size:13.5px;
@@ -305,7 +331,9 @@
     <span class="pill" id="modePill">标准 52 张</span>
     <span class="pill" id="roundPill" style="display:none"></span>
     <span class="pill" id="connStatus">未连接</span>
-    <button class="ghost small" id="btnLogoutG">退出</button>
+    <button class="ghost small" id="btnFull">⛶ 全屏</button>
+    <button class="ghost small" id="btnLeaveRoom">离开牌桌</button>
+    <button class="ghost small" id="btnLogoutG">退出登录</button>
   </header>
 
   <div class="table" id="tableEl">
@@ -372,6 +400,17 @@
   </div>
 
   <div class="scoreboard" id="scoreboard"></div>
+</div>
+
+<!-- ===== 确认弹窗 ===== -->
+<div class="modal-mask" id="confirmModal">
+  <div class="modal" style="max-width:330px;text-align:center">
+    <div id="confirmText" style="font-size:15.5px;line-height:1.7;padding:8px 0 16px;color:#e8e4d8"></div>
+    <div class="btnrow">
+      <button class="ghost" id="confirmNo">取消</button>
+      <button class="danger" id="confirmYes">确定</button>
+    </div>
+  </div>
 </div>
 
 <!-- ===== 个人资料弹窗 ===== -->
@@ -467,7 +506,7 @@ let ws = null;
 let S = null;
 let token = localStorage.getItem('poker_token') || '';
 let me = null;           // 当前登录用户
-let myRoomCode = '';
+let myRoomCode = localStorage.getItem('poker_room') || '';
 let pendingHello = null; // 认证完成后要发送的 create/join
 let pendingRaise = 0;
 let chatLog = [];
@@ -476,6 +515,14 @@ let reconnectDelay = 1500;
 let authMode = 'login';
 let foldArmed = false, foldArmTimer = null;
 let emojiOpen = false;
+let suppressReconnect = false;
+
+function showConfirm(text, onYes){
+  $('confirmText').textContent = text;
+  $('confirmModal').classList.add('show');
+  $('confirmYes').onclick = () => { $('confirmModal').classList.remove('show'); onYes(); };
+  $('confirmNo').onclick = () => $('confirmModal').classList.remove('show');
+}
 
 function setView(v){
   $('authScreen').style.display = v === 'auth' ? 'block' : 'none';
@@ -521,6 +568,7 @@ function connect(){
   };
   ws.onclose = () => {
     if (!me) { setConnStatus('未连接', '#f1998f'); return; }
+    if (suppressReconnect) { setConnStatus('未连接', '#f1998f'); return; }
     setConnStatus('断开，重连中…', '#f1998f');
     toast('连接断开，正在重连…');
     clearTimeout(reconnectTimer);
@@ -571,6 +619,7 @@ function handleMsg(m){
     }
     case 'welcome':
       myRoomCode = m.room;
+      localStorage.setItem('poker_room', myRoomCode);
       chatLog = []; $('chatMsgs').innerHTML = '';
       setView('game');
       $('roomCode').textContent = m.room;
@@ -596,7 +645,15 @@ function handleMsg(m){
       break;
     case 'error':
       if (!me) { $('authErr').textContent = m.text; }
-      else { toast(m.text); if (!S && pendingHello) { pendingHello = null; setConnStatus('● 已连接', '#8ff0b0'); } }
+      else {
+        toast(m.text);
+        if (!S && pendingHello && /房间不存在/.test(m.text)) {
+          // 存的房间已解散（如服务器重启），清掉回到大厅
+          myRoomCode = ''; localStorage.removeItem('poker_room');
+          pendingHello = null;
+        }
+        if (!S && pendingHello) { pendingHello = null; setConnStatus('● 已连接', '#8ff0b0'); }
+      }
       break;
   }
 }
@@ -815,7 +872,7 @@ function openProfile(){
   send({ t: 'getProfile' });
 }
 function renderProfile(u){
-  $('pStats').textContent = `玩过 ${u.stats.hands} 手 · 赢 ${u.stats.wins} 手`;
+  $('pStats').textContent = `玩过 ${u.stats.hands} 手 · 赢 ${u.stats.wins} 手 · UID:${u.id.slice(0, 8)}`;
   $('pName').value = u.name;
   $('pBio').value = u.bio || '';
   editAvatar = u.avatar || '';
@@ -933,14 +990,49 @@ function bindUI(){
   });
   $('roomInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnJoin').click(); });
   const logout = () => {
-    token = ''; me = null; S = null; myRoomCode = '';
-    localStorage.removeItem('poker_token');
-    try { ws.close(); } catch (e) {}
-    setView('auth');
-    setConnStatus('未登录', '#f1998f');
+    showConfirm('确定退出登录吗？', () => {
+      token = ''; me = null; S = null; myRoomCode = '';
+      localStorage.removeItem('poker_token');
+      localStorage.removeItem('poker_room');
+      try { ws.close(); } catch (e) {}
+      setView('auth');
+      setConnStatus('未登录', '#f1998f');
+    });
   };
   $('btnLogoutL').addEventListener('click', logout);
   $('btnLogoutG').addEventListener('click', logout);
+
+  /* 离开牌桌：座位保留，掉线托管，随时可以回来 */
+  $('btnLeaveRoom').addEventListener('click', () => {
+    showConfirm('离开牌桌后，你的座位会保留并由系统托管，随时可以回来。确定离开吗？', () => {
+      myRoomCode = '';
+      localStorage.removeItem('poker_room');
+      suppressReconnect = true;
+      setTimeout(() => { suppressReconnect = false; }, 2000);
+      try { ws.close(); } catch (e) {}
+      S = null;
+      setView('lobby');
+      showLobby();
+      setConnStatus('● 已连接', '#8ff0b0');
+      toast('已离开牌桌，座位为你保留');
+    });
+  });
+
+  /* 全屏 + 横屏锁定 */
+  $('btnFull').addEventListener('click', async () => {
+    const el = document.documentElement;
+    const isFs = document.fullscreenElement || document.webkitFullscreenElement;
+    try {
+      if (!isFs) {
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (!req) { toast('此浏览器不支持全屏（iPhone 请从控制中心横屏）'); return; }
+        await req.call(el);
+        try { await screen.orientation.lock('landscape'); } catch (e) { /* 部分浏览器不支持锁定 */ }
+      } else {
+        await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      }
+    } catch (e) { toast('全屏失败：' + (e.message || '浏览器限制')); }
+  });
   $('btnProfile').addEventListener('click', openProfile);
   $('btnProfile2').addEventListener('click', openProfile);
 
