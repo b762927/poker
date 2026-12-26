@@ -1149,12 +1149,12 @@ function bindUI(){
 
   const quickBet = n => {
     if (n <= S.currentBet) {
-      // 该额度不超过当前注 → 等同跟注/过牌
+      // 额度不超过当前注 → 等同跟注/过牌（扑克规则）
       const me = S.players[S.you];
       act(S.currentBet - me.bet > 0 ? { type: 'call' } : { type: 'check' });
       return;
     }
-    setRaiseTo(n);
+    act({ type: 'raise', amount: n }); // 一步直达：点额度立即下注
   };
   $('b1').addEventListener('click', () => quickBet(1));
   $('b2').addEventListener('click', () => quickBet(2));
