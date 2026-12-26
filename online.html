@@ -393,7 +393,8 @@
     </div>
     <div class="row raise-row" id="raiseRow" style="display:none">
       <span class="raise-label">加注到</span>
-      <input type="number" id="raiseInput" step="10" min="10" inputmode="numeric" />
+      <input type="number" id="raiseInput" step="1" min="1" inputmode="numeric" />
+      <span class="raise-label" id="raiseRange" style="opacity:.8"></span>
       <button id="b2" class="ghost small">2</button>
       <button id="b5" class="ghost small">5</button>
       <button id="b10" class="ghost small">10</button>
@@ -847,6 +848,9 @@ function renderScoreboard(m){
 
 function updateRaiseLabel(m){
   $('btnRaise').textContent = `加注到 ${pendingRaise}`;
+  const minTo = m.currentBet + m.minRaise;
+  const maxTo = m.maxBet > 0 ? m.maxBet : '不限';
+  $('raiseRange').textContent = minTo <= (m.maxBet || Infinity) ? `（可输 ${minTo}~${maxTo}）` : '（已达上限，只能跟注）';
 }
 
 function updateControls(m){
