@@ -348,7 +348,7 @@
     <button class="ghost" id="btnJoin">加入房间</button>
   </div>
   <div class="tip">
-    创建房间后把<b style="color:#ffd257">房间码</b>发给朋友加入；初始 500 分 · 盲注 1/2 · 单注上限 50（房主可调）· 每步限时 30 秒（房主可调）。
+    创建房间后把<b style="color:#ffd257">房间码</b>发给朋友加入；初始 5000 分 · 盲注 10/20 · 单注上限 500（房主可调）· 每步限时 30 秒（房主可调）。
   </div>
 </div>
 
@@ -395,11 +395,12 @@
       <span class="raise-label">加注到</span>
       <input type="number" id="raiseInput" step="1" min="1" inputmode="numeric" />
       <span class="raise-label" id="raiseRange" style="opacity:.8"></span>
-      <button id="b2" class="ghost small">2</button>
-      <button id="b5" class="ghost small">5</button>
-      <button id="b10" class="ghost small">10</button>
-      <button id="b20" class="ghost small">20</button>
-      <button id="b50" class="ghost small">50</button>
+      <button id="b10" class="ghost small">+10</button>
+      <button id="b20" class="ghost small">+20</button>
+      <button id="b50" class="ghost small">+50</button>
+      <button id="b100" class="ghost small">+100</button>
+      <button id="b200" class="ghost small">+200</button>
+      <button id="b500" class="ghost small">+500</button>
       <button id="btnAllIn" class="danger small">全下</button>
     </div>
     <div class="row" id="hostRow" style="display:none">
@@ -823,9 +824,9 @@ function renderChat(){
 
 function renderScoreboard(m){
   const rows = m.players.slice().sort((a, b) => b.stack - a.stack);
-  let html = `<table><tr><th>#</th><th>记分牌 · 盲注 1/2 · 初始 500 · 单注上限 ${m.maxBet > 0 ? m.maxBet : '不限'}${m.turnMs ? ' · 限时' + Math.round(m.turnMs/1000) + '秒' : ''}</th><th>积分</th><th>盈亏</th><th>身份</th></tr>`;
+  let html = `<table><tr><th>#</th><th>记分牌 · 盲注 10/20 · 初始 5000 · 单注上限 ${m.maxBet > 0 ? m.maxBet : '不限'}${m.turnMs ? ' · 限时' + Math.round(m.turnMs/1000) + '秒' : ''}</th><th>积分</th><th>盈亏</th><th>身份</th></tr>`;
   rows.forEach((p, i) => {
-    const delta = p.stack - 500;
+    const delta = p.stack - 5000;
     const roles = [];
     if (m.sbSeat === p.seat && !p.out) roles.push('<span class="badge sb">小盲</span>');
     if (m.bbSeat === p.seat && !p.out) roles.push('<span class="badge bb">大盲</span>');
@@ -859,7 +860,7 @@ function updateRaiseLabel(m){
     $('btnRaise').classList.remove('primary');
   }
   const maxTo = m.maxBet > 0 ? m.maxBet : '不限';
-  $('raiseRange').textContent = `（可输 1~${maxTo}，低于当前注自动跟注）`;
+  $('raiseRange').textContent = `（加投 10~${Math.max(10, (m.maxBet || 500) - m.currentBet)}，或输总额 ${Math.max(10, m.currentBet + (m.minRaise || 10))}~${maxTo}）`;
 }
 
 function updateControls(m){
@@ -898,7 +899,7 @@ function updateControls(m){
     $('btnFold').classList.remove('armed');
 
     const maxTo = m.maxBet > 0 ? m.maxBet : Infinity;
-    pendingRaise = Math.min(maxTo, Math.max(1, Math.round(pendingRaise || 2)));
+    pendingRaise = Math.min(maxTo, Math.max(10, Math.round(pendingRaise || 50)));
     $('raiseInput').value = pendingRaise;
     $('raiseRow').style.display = 'flex';
     $('btnRaise').style.display = '';
@@ -1041,7 +1042,7 @@ function flyEmoji(fromEl, toEl, emoji){
 function setRaiseTo(v){
   const m = S; if (!m) return;
   const maxTo = m.maxBet > 0 ? m.maxBet : Infinity;
-  v = Math.min(maxTo, Math.max(1, Math.round(v)));
+  v = Math.min(maxTo, Math.max(10, Math.round(v)));
   pendingRaise = v;
   $('raiseInput').value = v;
   updateRaiseLabel(m);
@@ -1173,15 +1174,16 @@ function bindUI(){
     updateRaiseLabel(S);
     act({ type: 'raise', amount: pendingRaise });
   };
-  $('b1').addEventListener('click', () => quickBet(1));
-  $('b2').addEventListener('click', () => quickBet(2));
-  $('b5').addEventListener('click', () => quickBet(5));
   $('b10').addEventListener('click', () => quickBet(10));
   $('b20').addEventListener('click', () => quickBet(20));
+  $('b50').addEventListener('click', () => quickBet(50));
+  $('b100').addEventListener('click', () => quickBet(100));
+  $('b200').addEventListener('click', () => quickBet(200));
+  $('b500').addEventListener('click', () => quickBet(500));
   $('raiseInput').addEventListener('input', () => {
     if (!S) return;
     const maxTo = S.maxBet > 0 ? S.maxBet : Infinity;
-    pendingRaise = Math.min(maxTo, Math.max(1, Math.round(+$('raiseInput').value || 1)));
+    pendingRaise = Math.min(maxTo, Math.max(10, Math.round(+$('raiseInput').value || 50)));
     updateRaiseLabel(S);
   });
   $('btnAllIn').addEventListener('click', () => {

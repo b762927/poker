@@ -161,7 +161,7 @@ function handName(score, mode){
 }
 
 /* ============ 房间与游戏状态 ============ */
-const SB = 1, BB = 2, START_STACK = 500, MIN_BET = 1;
+const SB = 10, BB = 20, START_STACK = 5000, MIN_BET = 10;
 const rooms = new Map(); // code -> room
 
 function newRoomCode(){
@@ -201,7 +201,7 @@ function newRoom(mode, maxRounds){
     riverLock: false,      // 最后一手河牌圈锁定加注
     riverRaised: false,
     raisesThisRound: 0,    // 本圈加注次数（防无限拉锯）
-    maxBet: 20,            // 每手单注上限（0 = 不限，房主可调）
+    maxBet: 500,           // 每手单注上限（0 = 不限，房主可调）
     turnMs: TURN_MS,       // 每步行动限时（房主可调）
     hostSeat: -1,
     players: [],          // 按座位顺序
@@ -306,6 +306,7 @@ function stateFor(room, seat){
     riverLocked: room.riverLock && room.riverRaised,
     turnEndsAt: room.pending ? room.pending.startedAt + (room.turnMs || TURN_MS) : 0,
     maxBet: room.maxBet,
+    minBet: MIN_BET,
     turnMs: room.turnMs || TURN_MS,
     pot: totalCommitted(room),
     board: room.board.map(c => [c.r, c.s]),
