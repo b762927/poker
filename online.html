@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>德州扑克 · 联机对战</title>
 <style>
   *{box-sizing:border-box;touch-action:manipulation}
@@ -221,37 +221,55 @@
   .modal .btnrow{display:flex;gap:10px;margin-top:14px}
   .modal .btnrow button{flex:1}
 
-  /* ===== 手机横屏优化 ===== */
+  /* ===== 手机横屏：强制一屏放下（禁止滚动） ===== */
   @media (orientation:landscape) and (max-height:520px){
-    .wrap{padding:6px 10px 16px}
-    header{margin-bottom:4px}
-    .table{min-height:270px;border-radius:90px;padding:10px 22px 12px}
-    .ai-row{min-height:110px}
-    .seat{width:128px;padding:5px 8px 7px}
-    .seat .avx{width:32px;height:32px}
-    .seat .cards{min-height:48px;margin:3px 0}
-    .card{width:31px;height:45px}
-    .card .corner{font-size:9px;top:2px;left:3px}
-    .card .big{font-size:16px}
-    .card.lg{width:40px;height:58px}
-    .card.lg .corner{font-size:11px}
-    .card.lg .big{font-size:22px}
-    .hero .avx{width:40px;height:40px}
-    .hero{padding:6px 14px}
-    .hero-meta{font-size:12px;min-width:120px}
-    .controls{margin-top:6px;gap:6px}
-    #actionRow button{min-height:42px;font-size:15px}
-    .log,.chat-msgs{height:56px}
-    .bottom{margin-top:6px;gap:8px}
-    .log{flex:1 1 44%}
-    .chatbox{flex:1 1 44%}
+    html,body{height:100%;max-height:100%;overflow:hidden}
+    .wrap{padding:3px 8px;height:100%;display:flex;flex-direction:column}
+    header{margin-bottom:2px;gap:5px}
+    .pill{padding:2px 8px;font-size:11px}
+    h1{display:none}
+    #connStatus,#roundPill{display:none}
+    .table{min-height:0;flex:1;border-radius:56px;padding:6px 14px 8px}
+    .ai-row{min-height:0;flex:1;gap:8px;align-items:center}
+    .seat{width:104px;padding:3px 5px 5px}
+    .seat .avx{width:26px;height:26px}
+    .seat .name{font-size:11px;min-height:14px}
+    .seat .cards{min-height:36px;margin:2px 0}
+    .card{width:24px;height:35px}
+    .card .corner{font-size:7px;top:1px;left:2px}
+    .card .big{font-size:12px}
+    .card.lg{width:30px;height:43px}
+    .card.lg .corner{font-size:8px;top:1px;left:2px}
+    .card.lg .big{font-size:15px}
+    .hero{padding:3px 10px;gap:8px}
+    .hero .avx{width:32px;height:32px}
+    .hero-meta{font-size:11px;min-width:100px}
+    .hero-meta b{font-size:13px}
+    .middle{gap:3px;margin:0}
+    .pot{font-size:11.5px;padding:2px 10px}
+    .stage{font-size:10px}
+    .controls{margin-top:3px;gap:3px}
+    .status{font-size:11.5px;min-height:13px}
+    #actionRow{gap:7px}
+    #actionRow button{min-height:36px;min-width:60px;font-size:13.5px;padding:7px 10px}
+    #btnCall{font-size:14px}
+    .raise-row{padding:4px 8px;gap:6px}
+    .raise-row input{width:64px;padding:6px 4px;font-size:14px}
+    .raise-row .small{padding:6px 8px;font-size:12px}
+    .bottom{margin-top:3px;gap:6px}
+    .log{display:none}
+    .chatbox{flex:1 1 100%}
+    .chat-msgs{height:40px;font-size:11px;line-height:1.4}
+    .chat-head{padding:2px 10px}
+    .chat-input input{padding:5px 10px}
+    .chat-input button{padding:6px 12px}
     .scoreboard{display:none}
-    #actionRow{gap:8px}
-    #actionRow button{min-width:72px;padding:11px 12px}
-    .raise-row input{width:84px}
-    .bottom,.controls,.row{max-width:100%}
+    .modal{max-height:92vh}
   }
-  #game:fullscreen{background:radial-gradient(circle at 50% -10%, #22352b 0%, #101613 60%, #0a0d0b 100%);overflow-y:auto;padding-top:8px}
+  /* 全屏时让整页铺满 */
+  html:fullscreen, html:-webkit-full-screen{height:100%;width:100%;background:#101613}
+  html:fullscreen body, html:-webkit-full-screen body{height:100%;overflow:hidden}
+  .wrap:fullscreen{background:radial-gradient(circle at 50% -10%, #22352b 0%, #101613 60%, #0a0d0b 100%);display:flex;flex-direction:column;height:100%;width:100%;overflow:hidden;padding:4px 10px}
 
   .toast{
     position:fixed;top:16px;left:50%;transform:translateX(-50%);
@@ -1063,7 +1081,7 @@ function bindUI(){
 
   /* 全屏 + 横屏锁定 */
   $('btnFull').addEventListener('click', async () => {
-    const el = document.documentElement;
+    const el = document.querySelector('.wrap');
     const isFs = document.fullscreenElement || document.webkitFullscreenElement;
     try {
       if (!isFs) {
