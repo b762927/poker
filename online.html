@@ -690,7 +690,7 @@ function handleMsg(m){
           renderChat();
         }
       }
-      window.flyEmoji(seatDom(m.fromSeat), seatDom(m.toSeat), emo);
+      flyEmoji(seatDom(m.fromSeat), seatDom(m.toSeat), emo);
       break;
     }
     case 'profileOk':
@@ -885,7 +885,8 @@ function updateControls(m){
     $('btnFold').classList.remove('armed');
 
     const minTo = m.currentBet + m.minRaise;
-    pendingRaise = Math.max(minTo, Math.round((pendingRaise || minTo) / 10) * 10);
+    const maxTo = m.maxBet > 0 ? m.maxBet : Infinity;
+    pendingRaise = Math.min(maxTo, Math.max(minTo, Math.round(pendingRaise || minTo)));
     $('raiseInput').value = pendingRaise;
     $('raiseRow').style.display = 'flex';
     $('btnRaise').style.display = '';
@@ -1002,10 +1003,34 @@ function handleAvatarFile(file){
 
 /* ---------- 交互绑定 ---------- */
 function act(a){ send({ t: 'act', act: a }); }
+function seatDom(seat){
+  if (!S) return null;
+  if (seat === S.you) return $('heroAv');
+  const el = $('seat' + seat);
+  return el ? el.querySelector('.avx') : null;
+}
+function flyEmoji(fromEl, toEl, emoji){
+  if (!fromEl || !toEl) return;
+  const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'fly-emoji';
+  el.textContent = emoji;
+  el.style.left = (a.left + a.width / 2 - 14) + 'px';
+  el.style.top = (a.top + a.height / 2 - 14) + 'px';
+  document.body.appendChild(el);
+  requestAnimationFrame(() => {
+    el.style.left = (b.left + b.width / 2 - 14) + 'px';
+    el.style.top = (b.top + b.height / 2 - 14) + 'px';
+    el.style.opacity = '0.15';
+    el.style.transform = 'scale(1.7)';
+  });
+  setTimeout(() => el.remove(), 800);
+}
 function setRaiseTo(v){
   const m = S; if (!m) return;
   const minTo = m.currentBet + m.minRaise;
-  v = Math.max(minTo, Math.round(v / 10) * 10);
+  const maxTo = m.maxBet > 0 ? m.maxBet : Infinity;
+  v = Math.min(maxTo, Math.max(minTo, Math.round(v)));
   pendingRaise = v;
   $('raiseInput').value = v;
   updateRaiseLabel(m);
@@ -1122,16 +1147,25 @@ function bindUI(){
   $('btnCall').addEventListener('click', () => act({ type: 'call' }));
   $('btnRaise').addEventListener('click', () => act({ type: 'raise', amount: pendingRaise }));
 
-  const quickRaise = n => setRaiseTo(Math.max(n, S.currentBet + 1));
-  $('b2').addEventListener('click', () => quickRaise(2));
-  $('b5').addEventListener('click', () => quickRaise(5));
-  $('b10').addEventListener('click', () => quickRaise(10));
-  $('b20').addEventListener('click', () => quickRaise(20));
-  $('b50').addEventListener('click', () => quickRaise(50));
+  const quickBet = n => {
+    if (n <= S.currentBet) {
+      // 该额度不超过当前注 → 等同跟注/过牌
+      const me = S.players[S.you];
+      act(S.currentBet - me.bet > 0 ? { type: 'call' } : { type: 'check' });
+      return;
+    }
+    setRaiseTo(n);
+  };
+  $('b1').addEventListener('click', () => quickBet(1));
+  $('b2').addEventListener('click', () => quickBet(2));
+  $('b5').addEventListener('click', () => quickBet(5));
+  $('b10').addEventListener('click', () => quickBet(10));
+  $('b20').addEventListener('click', () => quickBet(20));
   $('raiseInput').addEventListener('input', () => {
     if (!S) return;
     const minTo = S.currentBet + S.minRaise;
-    pendingRaise = Math.max(minTo, Math.round((+$('raiseInput').value || minTo) / 10) * 10);
+    const maxTo = S.maxBet > 0 ? S.maxBet : Infinity;
+    pendingRaise = Math.min(maxTo, Math.max(minTo, Math.round(+$('raiseInput').value || minTo)));
     updateRaiseLabel(S);
   });
   $('btnAllIn').addEventListener('click', () => {
@@ -1206,31 +1240,6 @@ function bindUI(){
     }
     emoteMenu.style.display = 'none';
   }, true);
-  const seatDom = seat => {
-    if (!S) return null;
-    if (seat === S.you) return $('heroAv');
-    const el = $('seat' + seat);
-    return el ? el.querySelector('.avx') : null;
-  };
-  window.flyEmoji = (fromEl, toEl, emoji) => {
-    if (!fromEl || !toEl) return;
-    const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
-    const el = document.createElement('div');
-    el.className = 'fly-emoji';
-    el.textContent = emoji;
-    el.style.left = (a.left + a.width / 2 - 14) + 'px';
-    el.style.top = (a.top + a.height / 2 - 14) + 'px';
-    document.body.appendChild(el);
-    requestAnimationFrame(() => {
-      el.style.left = (b.left + b.width / 2 - 14) + 'px';
-      el.style.top = (b.top + b.height / 2 - 14) + 'px';
-      el.style.opacity = '0.15';
-      el.style.transform = 'scale(1.7)';
-    });
-    setTimeout(() => el.remove(), 800);
-  };
-  const _fly = window.flyEmoji;
-
   /* 每秒刷新倒计时 */
   setInterval(() => {
     if (S && S.myTurn && S.turnEndsAt) {

@@ -201,7 +201,7 @@ function newRoom(mode, maxRounds){
     riverLock: false,      // 最后一手河牌圈锁定加注
     riverRaised: false,
     raisesThisRound: 0,    // 本圈加注次数（防无限拉锯）
-    maxBet: 50,            // 每手单注上限（0 = 不限，房主可调）
+    maxBet: 20,            // 每手单注上限（0 = 不限，房主可调）
     turnMs: TURN_MS,       // 每步行动限时（房主可调）
     hostSeat: -1,
     players: [],          // 按座位顺序
@@ -306,6 +306,7 @@ function stateFor(room, seat){
     riverLocked: room.riverLock && room.riverRaised,
     turnEndsAt: room.pending ? room.pending.startedAt + (room.turnMs || TURN_MS) : 0,
     maxBet: room.maxBet,
+    turnMs: room.turnMs || TURN_MS,
     pot: totalCommitted(room),
     board: room.board.map(c => [c.r, c.s]),
     myTurn: !!(me && room.state === 'playing' && room.actor === seat && !room.handEnded),
@@ -901,7 +902,7 @@ wss.on('connection', (ws, req) => {
         break;
       }
       case 'setConfig': {
-        if (room.hostSeat === seat && !room.handRunning) {
+        if (room.hostSeat === seat) {
           if (m.maxBet !== undefined) {
             room.maxBet = Math.max(0, Math.min(1000000, parseInt(m.maxBet, 10) || 0));
             addLog(room, room.maxBet > 0 ? `每手单注上限设为 ${room.maxBet}` : '每手单注上限：不限');
