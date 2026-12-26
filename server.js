@@ -1014,11 +1014,17 @@ setInterval(() => {
 
 /* ============ 静态文件（实时读取，改页面立即生效） ============ */
 const server = http.createServer((req, res) => {
+  const NO_CACHE = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
+    'Pragma': 'no-cache',
+    'Expires': '0',
+  };
   if (req.url === '/' || req.url === '/online') {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.writeHead(200, NO_CACHE);
     res.end(fs.readFileSync(path.join(__dirname, 'online.html')));
   } else if (req.url === '/single') {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.writeHead(200, NO_CACHE);
     res.end(fs.readFileSync(path.join(__dirname, 'index.html')));
   } else if (req.url === '/healthz') {
     res.writeHead(200); res.end('ok');
