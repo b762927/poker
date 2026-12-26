@@ -1158,7 +1158,11 @@ function bindUI(){
       act(S.currentBet - me.bet > 0 ? { type: 'call' } : { type: 'check' });
       return;
     }
-    act({ type: 'raise', amount: n }); // 一步直达：点额度立即下注
+    // 同步显示到输入框，再一步下注
+    pendingRaise = Math.min(n, S.maxBet > 0 ? S.maxBet : n);
+    $('raiseInput').value = pendingRaise;
+    updateRaiseLabel(S);
+    act({ type: 'raise', amount: pendingRaise });
   };
   $('b1').addEventListener('click', () => quickBet(1));
   $('b2').addEventListener('click', () => quickBet(2));
