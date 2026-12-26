@@ -847,10 +847,19 @@ function renderScoreboard(m){
 }
 
 function updateRaiseLabel(m){
-  $('btnRaise').textContent = `加注到 ${pendingRaise}`;
-  const minTo = m.currentBet + m.minRaise;
+  const me = m.players[m.you];
+  if (pendingRaise <= m.currentBet) {
+    const owe = m.currentBet - me.bet;
+    $('btnRaise').textContent = owe > 0 ? `跟注 ${owe}` : '过牌';
+    $('btnRaise').classList.remove('raise');
+    $('btnRaise').classList.add('primary');
+  } else {
+    $('btnRaise').textContent = `加注到 ${pendingRaise}`;
+    $('btnRaise').classList.add('raise');
+    $('btnRaise').classList.remove('primary');
+  }
   const maxTo = m.maxBet > 0 ? m.maxBet : '不限';
-  $('raiseRange').textContent = minTo <= (m.maxBet || Infinity) ? `（可输 ${minTo}~${maxTo}）` : '（已达上限，只能跟注）';
+  $('raiseRange').textContent = `（可输 1~${maxTo}，低于当前注自动跟注）`;
 }
 
 function updateControls(m){
@@ -888,9 +897,8 @@ function updateControls(m){
     $('btnFold').textContent = '弃牌';
     $('btnFold').classList.remove('armed');
 
-    const minTo = m.currentBet + m.minRaise;
     const maxTo = m.maxBet > 0 ? m.maxBet : Infinity;
-    pendingRaise = Math.min(maxTo, Math.max(minTo, Math.round(pendingRaise || minTo)));
+    pendingRaise = Math.min(maxTo, Math.max(1, Math.round(pendingRaise || 2)));
     $('raiseInput').value = pendingRaise;
     $('raiseRow').style.display = 'flex';
     $('btnRaise').style.display = '';
@@ -1032,9 +1040,8 @@ function flyEmoji(fromEl, toEl, emoji){
 }
 function setRaiseTo(v){
   const m = S; if (!m) return;
-  const minTo = m.currentBet + m.minRaise;
   const maxTo = m.maxBet > 0 ? m.maxBet : Infinity;
-  v = Math.min(maxTo, Math.max(minTo, Math.round(v)));
+  v = Math.min(maxTo, Math.max(1, Math.round(v)));
   pendingRaise = v;
   $('raiseInput').value = v;
   updateRaiseLabel(m);
@@ -1152,13 +1159,15 @@ function bindUI(){
   $('btnRaise').addEventListener('click', () => act({ type: 'raise', amount: pendingRaise }));
 
   const quickBet = n => {
+    // 绝对额度语义：点 n = 下注到 n
     if (n <= S.currentBet) {
-      // 额度不超过当前注 → 等同跟注/过牌（扑克规则）
+      // n 低于当前注（扑克规则不允许）→ 自动变跟注/过牌，并明确提示
       const me = S.players[S.you];
-      act(S.currentBet - me.bet > 0 ? { type: 'call' } : { type: 'check' });
+      const owe = S.currentBet - me.bet;
+      if (owe > 0) { toast(`${n} 低于当前注 ${S.currentBet}，已自动跟注`); act({ type: 'call' }); }
+      else { toast(`${n} 低于当前注，已自动过牌`); act({ type: 'check' }); }
       return;
     }
-    // 同步显示到输入框，再一步下注
     pendingRaise = Math.min(n, S.maxBet > 0 ? S.maxBet : n);
     $('raiseInput').value = pendingRaise;
     updateRaiseLabel(S);
@@ -1171,9 +1180,8 @@ function bindUI(){
   $('b20').addEventListener('click', () => quickBet(20));
   $('raiseInput').addEventListener('input', () => {
     if (!S) return;
-    const minTo = S.currentBet + S.minRaise;
     const maxTo = S.maxBet > 0 ? S.maxBet : Infinity;
-    pendingRaise = Math.min(maxTo, Math.max(minTo, Math.round(+$('raiseInput').value || minTo)));
+    pendingRaise = Math.min(maxTo, Math.max(1, Math.round(+$('raiseInput').value || 1)));
     updateRaiseLabel(S);
   });
   $('btnAllIn').addEventListener('click', () => {

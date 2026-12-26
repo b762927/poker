@@ -376,9 +376,10 @@ function applyAction(room, p, act){
       applyAction(room, p, { type: 'call' });
       return;
     }
-    let raiseTo = Math.max(Math.round(+act.amount || 0), room.currentBet + MIN_BET); // 最低投注 1
+    let raiseTo = Math.round(+act.amount || 0);
     if (room.maxBet > 0 && raiseTo > room.maxBet) raiseTo = room.maxBet; // 每手单注上限
-    if (raiseTo <= room.currentBet) { applyAction(room, p, { type: 'call' }); return; }
+    if (raiseTo < MIN_BET) raiseTo = MIN_BET;
+    if (raiseTo <= room.currentBet) { applyAction(room, p, { type: 'call' }); return; } // 低于当前注 → 自动跟注
     const prevBet = room.currentBet;
     const add = raiseTo - p.bet;
     p.stack -= add; p.bet = raiseTo; p.committed += add;
