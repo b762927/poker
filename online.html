@@ -630,9 +630,9 @@ function handleMsg(m){
       if (m.token) { token = m.token; localStorage.setItem('poker_token', token); }
       setConnStatus('● 已连接', '#8ff0b0');
       chatLog = []; $('chatMsgs').innerHTML = '';
+      showLobby(); // 登录成功先展示大厅（回房成功会自动切到牌桌）
       if (myRoomCode) send({ t: 'join', room: myRoomCode });      // 断线重连回房
       else if (pendingHello) { const h = pendingHello; pendingHello = null; send(h); }
-      else showLobby();
       break;
     }
     case 'authFail': {
@@ -686,10 +686,11 @@ function handleMsg(m){
       if (!me) { $('authErr').textContent = m.text; }
       else {
         toast(m.text);
-        if (!S && pendingHello && /房间不存在/.test(m.text)) {
+        if (/房间不存在/.test(m.text)) {
           // 存的房间已解散（如服务器重启），清掉回到大厅
           myRoomCode = ''; localStorage.removeItem('poker_room');
           pendingHello = null;
+          if (!S) showLobby();
         }
         if (!S && pendingHello) { pendingHello = null; setConnStatus('● 已连接', '#8ff0b0'); }
       }
