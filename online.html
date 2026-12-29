@@ -98,6 +98,12 @@
   .seat.folded{opacity:.5}
   .seat.offline{border-style:dashed;opacity:.75}
   .seat.active{border-color:#ffd257;box-shadow:0 0 0 2px rgba(255,210,87,.8),0 0 22px rgba(255,210,87,.45)}
+  .seat.active::before{content:'▼';position:absolute;top:-17px;left:50%;transform:translateX(-50%);
+    color:#ffd257;font-size:16px;animation:turnBounce .55s ease-in-out infinite alternate;
+    text-shadow:0 0 10px rgba(255,210,87,.9);z-index:5}
+  .seat.active .avx{animation:turnGlow 1s ease-in-out infinite alternate}
+  @keyframes turnBounce{from{transform:translateX(-50%) translateY(-2px)}to{transform:translateX(-50%) translateY(5px)}}
+  @keyframes turnGlow{from{box-shadow:0 0 4px rgba(255,210,87,.35)}to{box-shadow:0 0 18px rgba(255,210,87,.95)}}
   .seat.winner{border-color:#6fe39a;box-shadow:0 0 0 2px rgba(111,227,154,.85),0 0 22px rgba(111,227,154,.45)}
   .seat .name{font-size:13px;font-weight:700;display:flex;justify-content:center;align-items:center;gap:4px;flex-wrap:wrap;min-height:20px}
   .seat .avx{width:42px;height:42px;margin:2px auto 0;font-size:16px}
@@ -140,7 +146,12 @@
     background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.10);
     border-radius:14px;padding:10px 18px;margin-top:2px;transition:box-shadow .2s, border-color .2s;
   }
+  .hero{position:relative}
   .hero.active{border-color:#ffd257;box-shadow:0 0 0 2px rgba(255,210,87,.8),0 0 22px rgba(255,210,87,.45)}
+  .hero.active::before{content:'▼ 轮到你';position:absolute;top:-18px;left:50%;transform:translateX(-50%);
+    color:#ffd257;font-size:13px;font-weight:700;white-space:nowrap;animation:turnBounce .55s ease-in-out infinite alternate;
+    text-shadow:0 0 10px rgba(0,0,0,.8),0 0 10px rgba(255,210,87,.9);z-index:5}
+  .hero.active .avx{animation:turnGlow 1s ease-in-out infinite alternate}
   .hero.winner{border-color:#6fe39a;box-shadow:0 0 0 2px rgba(111,227,154,.85),0 0 22px rgba(111,227,154,.45)}
   .hero .avx{width:52px;height:52px;font-size:20px}
   .hero-meta{font-size:13.5px;line-height:1.55;min-width:150px}
@@ -220,6 +231,10 @@
   .modal .stats{font-size:13px;color:#b9c7ba;margin:12px 0;text-align:center}
   .modal .btnrow{display:flex;gap:10px;margin-top:14px}
   .modal .btnrow button{flex:1}
+
+  /* ===== fit-scale 动态缩放（JS 控制，保证一屏无滚动） ===== */
+  #game.fitted{transform-origin:top left;overflow:visible}
+  body.fitted-mode{overflow:hidden !important}
 
   /* ===== 手机横屏：强制一屏放下（禁止滚动） ===== */
   @media (orientation:landscape) and (max-height:520px){
@@ -743,7 +758,38 @@ function handleMsg(m){
 }
 
 /* ---------- 渲染 ---------- */
-function render(m){ renderSeats(m); renderBoard(m); renderHero(m); renderLog(m); renderScoreboard(m); updateControls(m); renderRoundPill(m); }
+function render(m){ renderSeats(m); renderBoard(m); renderHero(m); renderLog(m); renderScoreboard(m); updateControls(m); renderRoundPill(m); fitLayout(); }
+
+/* fit-scale：横屏/全屏时把整个牌桌精确缩放到一屏放下（物理保证无滚动） */
+function fitLayout(){
+  const g = $('game');
+  if (!g || g.style.display === 'none') return;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const compact = !!(document.fullscreenElement || document.webkitFullscreenElement) || (vw > vh && vh < 560);
+  if (!compact) {
+    if (g.classList.contains('fitted')) {
+      g.classList.remove('fitted');
+      document.body.classList.remove('fitted-mode');
+      g.style.transform = ''; g.style.width = '';
+    }
+    return;
+  }
+  document.body.classList.add('fitted-mode');
+  g.classList.add('fitted');
+  // 先还原，测量内容自然尺寸
+  g.style.transform = ''; g.style.width = '';
+  const needW = Math.max(g.scrollWidth, document.documentElement.scrollWidth, 360);
+  const needH = Math.max(g.scrollHeight, document.documentElement.scrollHeight, 300);
+  const s = Math.min(vw / needW, vh / needH, 1);
+  if (s < 0.99) {
+    g.style.transform = `scale(${s.toFixed(4)})`;
+    g.style.width = Math.round(vw / s) + 'px';
+  }
+}
+window.addEventListener('resize', fitLayout);
+window.addEventListener('orientationchange', () => setTimeout(fitLayout, 350));
+document.addEventListener('fullscreenchange', () => setTimeout(fitLayout, 120));
+document.addEventListener('webkitfullscreenchange', () => setTimeout(fitLayout, 120));
 
 function renderRoundPill(m){
   const el = $('roundPill');
