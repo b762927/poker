@@ -785,6 +785,8 @@ function handleRegister(ws, m){
     account, name, salt, passHash: hashPassword(password, salt),
     avatar: '', bio: '', frame: 'none', title: '',
     stats: { hands: 0, wins: 0 },
+    lastLogin: Date.now(),
+    lastSeen: Date.now(),
     created: Date.now(),
   };
   store.users.push(u);
@@ -802,6 +804,9 @@ function handleLogin(ws, m){
   // 支持账号或旧昵称登录
   const u = store.users.find(x => x.account === account || x.name === account);
   if (!u || !checkPassword(u, password)) return safeSend(ws, { t: 'error', text: '账号或密码不正确' });
+  u.lastLogin = Date.now();
+  u.lastSeen = Date.now();
+  saveUsers();
   const token = newToken();
   sessions.set(token, u.id);
   saveSessions();
@@ -823,6 +828,8 @@ wss.on('connection', (ws, req) => {
       const u = uid && usersById.get(uid);
       if (!u) { safeSend(ws, { t: 'authFail', text: '登录已过期，请重新登录' }); return; }
       ws.user = u;
+      u.lastSeen = Date.now();
+      saveUsers();
       safeSend(ws, { t: 'authOk', token: m.token, user: publicUser(u) });
       return;
     }
