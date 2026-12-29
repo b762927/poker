@@ -695,6 +695,10 @@ function handleMsg(m){
       flyEmoji(seatDom(m.fromSeat), seatDom(m.toSeat), emo);
       break;
     }
+    case 'profileData':
+      me = m.user;
+      renderProfile(m.user); // 打开资料编辑弹窗
+      break;
     case 'profileOk':
       me = m.user;
       if (S) render(S);

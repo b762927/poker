@@ -869,7 +869,7 @@ wss.on('connection', (ws, req) => {
       return;
     }
     if (m.t === 'getProfile') {
-      safeSend(ws, { t: 'profileOk', user: publicUser(ws.user) });
+      safeSend(ws, { t: 'profileData', user: publicUser(ws.user) });
       return;
     }
 
