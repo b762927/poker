@@ -940,7 +940,7 @@ function renderScoreboard(m){
     const wr = st.hands > 0 ? Math.round(st.wins / st.hands * 100) + '%' : '—';
     html += `<tr class="${p.seat === m.you ? 'me' : ''}">
       <td>${i + 1}</td>
-      <td><span class="sbd">${avatarHTML(p, 26, 12)}<span>${esc(p.name)}</span>${p.title ? `<span class="titlechip">${esc(p.title)}</span>` : ''}</span></td>
+      <td><span class="sbd">${avatarHTML(p, 26, 12)}<span>${esc(p.name)}</span>${p.level ? `<span style="font-size:10px;color:#8fb0a0">Lv.${p.level}</span>` : ''}${p.title ? `<span class="titlechip">${esc(p.title)}</span>` : ''}</span></td>
       <td><b>${p.stack}</b></td><td>${wr}（${st.wins}/${st.hands}）</td><td>${deltaHtml}</td><td>${roles.join('')}</td>
     </tr>`;
   });
@@ -1027,20 +1027,20 @@ function updateControls(m){
 /* ---------- 个人资料 ---------- */
 const FRAMES_DEF = [
   { k:'none',    name:'无框',   need:'' },
-  { k:'copper',  name:'铜框',   need:'玩 10 手' },
-  { k:'silver',  name:'银框',   need:'玩 30 手' },
-  { k:'gold',    name:'金框',   need:'赢 20 手' },
-  { k:'royal',   name:'王者框', need:'赢 50 手' },
-  { k:'supreme', name:'至尊闪光框', need:'赢 100 手' },
+  { k:'copper',  name:'铜框',   need:'Lv.2' },
+  { k:'silver',  name:'银框',   need:'Lv.3' },
+  { k:'gold',    name:'金框',   need:'Lv.5' },
+  { k:'royal',   name:'王者框', need:'Lv.6' },
+  { k:'supreme', name:'至尊闪光框', need:'胜场 100' },
 ];
 const TITLES_DEF = [
   { k:'',      name:'无称号' },
   { k:'新人',   name:'新人' },
-  { k:'常客',   name:'牌桌常客', need:'玩 30 手' },
-  { k:'神算子', name:'神算子',   need:'赢 10 手' },
-  { k:'大赢家', name:'大赢家',   need:'赢 30 手' },
-  { k:'赌神',   name:'赌神',     need:'赢 80 手' },
-  { k:'至尊赌神', name:'至尊赌神', need:'赢 100 手' },
+  { k:'常客',   name:'牌桌常客', need:'Lv.3' },
+  { k:'神算子', name:'神算子',   need:'Lv.4' },
+  { k:'大赢家', name:'大赢家',   need:'Lv.5' },
+  { k:'赌神',   name:'赌神',     need:'Lv.7' },
+  { k:'至尊赌神', name:'至尊赌神', need:'胜场 100' },
 ];
 let editAvatar = '';
 

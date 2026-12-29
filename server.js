@@ -72,31 +72,58 @@ const ACC_RE = /^[A-Za-z0-9_]{4,16}$/;         // 登录账号（独立于昵称
 const AVATAR_RE = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/;
 
 /* ---- 头像框 / 称号：按战绩解锁（服务端权威校验） ---- */
+/* ===== 等级系统：经验值 = 手数 + 胜场×5，升级解锁装扮 ===== */
+const XP_LEVELS = [0, 100, 300, 600, 1200, 2000, 4000, 8000]; // Lv.1~Lv.8 所需经验
+function levelOf(stats){
+  const xp = (stats.hands || 0) + (stats.wins || 0) * 5;
+  let lv = 1;
+  for (let i = XP_LEVELS.length - 1; i >= 0; i--) if (xp >= XP_LEVELS[i]) { lv = i + 1; break; }
+  return lv;
+}
 const FRAMES = {
-  none:    { name: '无框',   need: () => true },
-  copper:  { name: '铜框',   need: s => s.hands >= 10 },
-  silver:  { name: '银框',   need: s => s.hands >= 30 },
-  gold:    { name: '金框',   need: s => s.wins >= 20 },
-  royal:   { name: '王者框', need: s => s.wins >= 50 },
-  supreme: { name: '至尊闪光框', need: s => s.wins >= 100 },
+  none:    { name: '无框',       lv: 1 },
+  copper:  { name: '铜框',       lv: 2 },
+  silver:  { name: '银框',       lv: 3 },
+  gold:    { name: '金框',       lv: 5 },
+  royal:   { name: '王者框',     lv: 6 },
+  supreme: { name: '至尊闪光框', wins: 100 },   // 特殊成就：胜场 100
 };
 const TITLES = {
-  '':     { name: '无称号',   need: () => true },
-  新人:   { name: '新人',     need: () => true },
-  常客:   { name: '牌桌常客', need: s => s.hands >= 30 },
-  神算子: { name: '神算子',   need: s => s.wins >= 10 },
-  大赢家: { name: '大赢家',   need: s => s.wins >= 30 },
-  赌神:   { name: '赌神',     need: s => s.wins >= 80 },
-  至尊赌神: { name: '至尊赌神', need: s => s.wins >= 100 },
+  '':       { name: '无称号',   lv: 1 },
+  新人:     { name: '新人',     lv: 1 },
+  常客:     { name: '牌桌常客', lv: 3 },
+  神算子:   { name: '神算子',   lv: 4 },
+  大赢家:   { name: '大赢家',   lv: 5 },
+  赌神:     { name: '赌神',     lv: 7 },
+  至尊赌神: { name: '至尊赌神', wins: 100 },     // 特殊成就：胜场 100
 };
 function unlockedKeys(defs, stats){
-  return Object.keys(defs).filter(k => defs[k].need(stats || { hands: 0, wins: 0 }));
+  const lv = levelOf(stats || { hands: 0, wins: 0 });
+  const s = stats || { hands: 0, wins: 0 };
+  return Object.keys(defs).filter(k => {
+    const d = defs[k];
+    if (d.wins !== undefined) return (s.wins || 0) >= d.wins;  // 成就型（胜场）
+    return lv >= d.lv;                                          // 等级型
+  });
+}
+function unlockedKeys(defs, stats){
+  const lv = levelOf(stats || { hands: 0, wins: 0 });
+  const s = stats || { hands: 0, wins: 0 };
+  return Object.keys(defs).filter(k => {
+    const d = defs[k];
+    if (d.wins !== undefined) return (s.wins || 0) >= d.wins;  // 成就型（胜场）
+    return lv >= d.lv;                                          // 等级型
+  });
 }
 function publicUser(u){
+  const s = u.stats || { hands: 0, wins: 0 };
+  const xp = (s.hands || 0) + (s.wins || 0) * 5;
+  const lv = levelOf(s);
+  const nextAt = XP_LEVELS.find(t => t > xp) || null;
   return {
     id: u.id, name: u.name, avatar: u.avatar || '', bio: u.bio || '',
     frame: u.frame || 'none', title: u.title || '',
-    stats: u.stats || { hands: 0, wins: 0 },
+    stats: s, level: lv, xp, nextLevelXp: nextAt,
     unlockedFrames: unlockedKeys(FRAMES, u.stats),
     unlockedTitles: unlockedKeys(TITLES, u.stats),
   };
@@ -275,6 +302,7 @@ function publicPlayer(room, p, seat){
     seat: p.idx,
     name: p.name,
     stats: uu ? uu.stats : { hands: 0, wins: 0 },
+    level: uu ? levelOf(uu.stats) : 1,
     avatar: p.avatar || '',
     frame: p.frame || 'none',
     title: p.title || '',
@@ -654,21 +682,19 @@ function finishHand(room){
   room.actor = -1;
   room.currentBet = 0;
   room.handEnded = true;
-  // 战绩统计（等待入座者不计）+ 成就解锁提示
-  const UNLOCK_AT = [[10,0,'铜框'],[30,0,'银框'],[0,10,'神算子'],[0,20,'金框'],[0,30,'大赢家'],[0,50,'王者框'],[0,80,'赌神']];
+  // 战绩统计（等待入座者不计）+ 升级提示
   for (const p of room.players) {
     if (p.waiting) continue;
     const u = usersById.get(p.userId);
     if (u) {
-      const h0 = u.stats.hands, w0 = u.stats.wins;
+      const lvBefore = levelOf(u.stats);
       u.stats.hands++;
       if (p.wonThisHand) u.stats.wins++;
-      for (const [hh, ww, name] of UNLOCK_AT) {
-        if ((h0 < hh && u.stats.hands >= hh) || (w0 < ww && u.stats.wins >= ww)) {
-          sendNotice(room, `🎉 ${p.name} 解锁新装扮「${name}」，去个人资料戴上吧`);
-        }
+      const lvAfter = levelOf(u.stats);
+      if (lvAfter > lvBefore) {
+        sendNotice(room, `🎉 ${p.name} 升级到 Lv.${lvAfter}！可能解锁了新装扮，去个人资料看看`);
+        saveUsers();
       }
-      saveUsers();
     }
   }
   for (const p of room.players) {
