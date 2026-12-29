@@ -45,7 +45,7 @@ class Bot {
   try {
     const bots = [new Bot('小张'), new Bot('小李'), new Bot('小王')];
     await Promise.all(bots.map(b => b.ready));
-    const TOTAL0 = bots.length * 500; // 初始 500 分
+    const TOTAL0 = bots.length * 5000; // 初始 5000 分
 
     // 建房 + 加入
     bots[0].create('standard', 1); // 打 1 轮 = 3 手

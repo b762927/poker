@@ -1058,19 +1058,20 @@ setInterval(() => {
 
 /* ============ 静态文件（实时读取，改页面立即生效） ============ */
 const server = http.createServer((req, res) => {
+  const pathname = (req.url || '/').split('?')[0]; // 带 ?v=2 等参数也能正常访问
   const NO_CACHE = {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store, no-cache, must-revalidate',
     'Pragma': 'no-cache',
     'Expires': '0',
   };
-  if (req.url === '/' || req.url === '/online') {
+  if (pathname === '/' || pathname === '/online') {
     res.writeHead(200, NO_CACHE);
     res.end(fs.readFileSync(path.join(__dirname, 'online.html')));
-  } else if (req.url === '/single') {
+  } else if (pathname === '/single') {
     res.writeHead(200, NO_CACHE);
     res.end(fs.readFileSync(path.join(__dirname, 'index.html')));
-  } else if (req.url === '/healthz') {
+  } else if (pathname === '/healthz') {
     res.writeHead(200); res.end('ok');
   } else {
     res.writeHead(404); res.end('Not Found');
