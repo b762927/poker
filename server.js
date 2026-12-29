@@ -37,6 +37,17 @@ try {
   for (const [k, v] of Object.entries(saved)) sessions.set(k, v);
 } catch (e) { /* 首次运行 */ }
 const emoteState = new Map(); // userId -> 投掷频率状态
+
+/* ============ 更新公告：每个玩家关闭一次后不再弹出 ============ */
+const ANNOUNCE_FILE = path.join(__dirname, 'announcement.json');
+let announcement = { id: 'v1229', title: '🎉 更新公告', text: '新版本上线啦：\n· 账号系统（头像/头像框/称号/战绩）\n· 积分改版：初始 5000，盲注 10/20，单注上限 500（房主可调）\n· 快捷下注一步直达，扔 🌹🥚🍅 互动 \n· 横屏全屏模式，手机体验优化\n\n祝牌运愉快 ♠' };
+try { announcement = JSON.parse(fs.readFileSync(ANNOUNCE_FILE, 'utf8')); } catch (e) {
+  try { fs.writeFileSync(ANNOUNCE_FILE, JSON.stringify(announcement, null, 2)); } catch (e2) {}
+}
+function annFor(u){
+  return (announcement.id && u.seenAnnounce !== announcement.id)
+    ? { id: announcement.id, title: announcement.title || '公告', text: announcement.text || '' } : null;
+}
 function saveSessions(){
   try {
     // 上限 800 条：超出时丢弃最早的会话
@@ -796,7 +807,7 @@ function handleRegister(ws, m){
   sessions.set(token, u.id);
   saveSessions();
   ws.user = u;
-  safeSend(ws, { t: 'authOk', token, user: publicUser(u) });
+  safeSend(ws, { t: 'authOk', token, user: publicUser(u), announce: annFor(u) });
 }
 function handleLogin(ws, m){
   const account = String(m.account || '').trim();
@@ -811,7 +822,7 @@ function handleLogin(ws, m){
   sessions.set(token, u.id);
   saveSessions();
   ws.user = u;
-  safeSend(ws, { t: 'authOk', token, user: publicUser(u) });
+  safeSend(ws, { t: 'authOk', token, user: publicUser(u), announce: annFor(u) });
 }
 
 wss.on('connection', (ws, req) => {
@@ -830,7 +841,7 @@ wss.on('connection', (ws, req) => {
       ws.user = u;
       u.lastSeen = Date.now();
       saveUsers();
-      safeSend(ws, { t: 'authOk', token: m.token, user: publicUser(u) });
+      safeSend(ws, { t: 'authOk', token: m.token, user: publicUser(u), announce: annFor(u) });
       return;
     }
 
@@ -873,6 +884,13 @@ wss.on('connection', (ws, req) => {
       safeSend(ws, { t: 'profileOk', user: publicUser(u) });
       const room = rooms.get(ws.roomCode);
       if (room) broadcast(room);
+      return;
+    }
+    if (m.t === 'seenAnnounce') {
+      if (typeof m.id === 'string' && m.id === announcement.id) {
+        ws.user.seenAnnounce = m.id;
+        saveUsers();
+      }
       return;
     }
     if (m.t === 'getProfile') {

@@ -4,6 +4,7 @@ node_modules/
 # 账号与会话数据（含密码哈希与头像，不入库）
 users.json
 sessions.json
+announcement.json
 
 # 日志
 *.log

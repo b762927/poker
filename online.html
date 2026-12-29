@@ -448,6 +448,18 @@
   <div class="scoreboard" id="scoreboard"></div>
 </div>
 
+<!-- ===== 更新公告 ===== -->
+<div class="modal-mask" id="announceModal" style="background:rgba(0,0,0,.45)">
+  <div class="modal" style="max-width:360px;position:relative">
+    <button id="announceX" style="position:absolute;top:8px;right:10px;background:none;color:#9fb3a3;font-size:20px;padding:4px 8px">✕</button>
+    <h3 id="announceTitle" style="margin-right:30px">🎉 更新公告</h3>
+    <div id="announceText" style="font-size:14px;line-height:1.9;color:#dfe8dc;white-space:pre-wrap"></div>
+    <div style="text-align:center;margin-top:14px">
+      <button class="primary" id="announceOk" style="min-width:160px">我知道了</button>
+    </div>
+  </div>
+</div>
+
 <!-- ===== 确认弹窗 ===== -->
 <div class="modal-mask" id="confirmModal">
   <div class="modal" style="max-width:330px;text-align:center">
@@ -678,6 +690,14 @@ function handleMsg(m){
     case 'chat':
       chatLog.push(m);
       renderChat();
+      break;
+    case 'announce':
+      if (m.announce && m.announce.id) {
+        $('announceTitle').textContent = m.announce.title || '公告';
+        $('announceText').textContent = m.announce.text || '';
+        $('announceModal').classList.add('show');
+        $('announceModal').dataset.aid = m.announce.id;
+      }
       break;
     case 'notice':
       toast(m.text);
@@ -1210,6 +1230,18 @@ function bindUI(){
   const ep = $('emojiPanel');
   ep.innerHTML = EMOJIS.map(e => `<button type="button">${e}</button>`).join('');
   $('btnEmoji').addEventListener('click', () => { emojiOpen = !emojiOpen; ep.style.display = emojiOpen ? 'grid' : 'none'; });
+  const closeAnnounce = () => {
+    const mm = $('announceModal');
+    if (mm.classList.contains('show')) {
+      mm.classList.remove('show');
+      const aid = mm.dataset.aid;
+      if (aid) send({ t: 'seenAnnounce', id: aid });
+    }
+  };
+  $('announceX').addEventListener('click', closeAnnounce);
+  $('announceOk').addEventListener('click', closeAnnounce);
+  $('announceModal').addEventListener('click', e => { if (e.target === $('announceModal')) closeAnnounce(); });
+
   $('btnChatToggle').addEventListener('click', () => {
     const box = document.querySelector('.chatbox');
     box.classList.toggle('collapsed');
