@@ -281,6 +281,33 @@
     .scoreboard{display:none}
     .modal{max-height:92vh}
   }
+
+  /* ===== fitted-land：横屏宽屏布局（牌桌为主 + 右侧栏），不再扁平缩放 ===== */
+  body.fitted-land #game{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,300px);
+    grid-template-rows:auto minmax(0,1fr) auto;gap:8px;
+    grid-template-areas:"hdr side" "tbl side" "ctl side";height:100%;padding:4px 10px}
+  body.fitted-land header{grid-area:hdr;margin-bottom:0}
+  body.fitted-land .table{grid-area:tbl;min-height:0}
+  body.fitted-land .controls{grid-area:ctl;margin-top:0}
+  body.fitted-land .bottom{grid-area:side;display:flex;flex-direction:column;gap:6px;margin:0;flex-wrap:nowrap;min-height:0}
+  body.fitted-land .chatbox{flex:1 1 auto;min-height:0}
+  body.fitted-land .chat-msgs{height:auto;flex:1;min-height:0}
+  body.fitted-land .chat-head{padding:3px 10px}
+  body.fitted-land .chat-input input{padding:6px 10px}
+  body.fitted-land .chat-input button{padding:6px 12px}
+  body.fitted-land .scoreboard{display:block;flex:0 0 auto;max-height:42%;overflow-y:auto;font-size:12px;padding:6px 8px}
+  body.fitted-land .log{display:none}
+  body.fitted-land .ai-row{min-height:0;flex:1;align-items:center;gap:10px}
+  body.fitted-land .seat{width:120px;padding:4px 6px 6px}
+  body.fitted-land .seat .avx{width:34px;height:34px}
+  body.fitted-land .seat .cards{min-height:44px;margin:3px 0}
+  body.fitted-land .card{width:28px;height:40px}
+  body.fitted-land .card.lg{width:36px;height:52px}
+  body.fitted-land .card.lg .big{font-size:19px}
+  body.fitted-land .hero{padding:4px 12px}
+  body.fitted-land .hero .avx{width:38px;height:38px}
+  body.fitted-land .controls .status{min-height:14px}
+  body.fitted-land #actionRow button{min-height:44px}
   /* 全屏时让整页铺满 */
   html:fullscreen, html:-webkit-full-screen{height:100%;width:100%;background:#101613}
   html:fullscreen body, html:-webkit-full-screen body{height:100%;overflow:hidden}
@@ -776,12 +803,15 @@ function fitLayout(){
   }
   document.body.classList.add('fitted-mode');
   g.classList.add('fitted');
+  // 横屏：启用宽屏 grid 布局（牌桌为主 + 侧边栏），避免等比缩放导致内容扁平
+  if (vw > vh) document.body.classList.add('fitted-land'); else document.body.classList.remove('fitted-land');
   // 先还原，测量内容自然尺寸
   g.style.transform = ''; g.style.width = '';
   const needW = Math.max(g.scrollWidth, document.documentElement.scrollWidth, 360);
   const needH = Math.max(g.scrollHeight, document.documentElement.scrollHeight, 300);
   const s = Math.min(vw / needW, vh / needH, 1);
-  if (s < 0.99) {
+  if (s < 0.99 && vw <= vh) {
+    // 仅竖屏全屏使用等比缩放；横屏交给 grid 布局自适应
     g.style.transform = `scale(${s.toFixed(4)})`;
     g.style.width = Math.round(vw / s) + 'px';
   }
