@@ -419,9 +419,9 @@
         <option value="0">不限</option>
       </select>
       <select id="capSwitch" style="background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:9px;padding:10px">
-        <option value="50">单注上限 50</option>
-        <option value="100">上限 100</option>
-        <option value="500">上限 500</option>
+        <option value="500">单注上限 500</option>
+        <option value="1000">上限 1000</option>
+        <option value="5000">上限 5000</option>
         <option value="0">单注不限</option>
       </select>
       <select id="turnSwitch" style="background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:9px;padding:10px">
@@ -879,7 +879,7 @@ function updateControls(m){
     $('btnStart').textContent = m.state === 'over' && !m.gameOver ? '下一手 ▶' : '开始牌局 ▶';
     $('modeSwitch').value = m.mode;
     $('roundsSwitch').value = String(m.maxRounds);
-    $('capSwitch').value = String(m.maxBet == null ? 50 : m.maxBet);
+    $('capSwitch').value = String(m.maxBet == null ? 500 : m.maxBet);
     $('turnSwitch').value = String(m.turnMs == null ? 30000 : m.turnMs);
   }
 
