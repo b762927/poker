@@ -894,7 +894,7 @@ function renderChat(){
 
 function renderScoreboard(m){
   const rows = m.players.slice().sort((a, b) => b.stack - a.stack);
-  let html = `<table><tr><th>#</th><th>记分牌 · 盲注 10/20 · 初始 5000 · 单注上限 ${m.maxBet > 0 ? m.maxBet : '不限'}${m.turnMs ? ' · 限时' + Math.round(m.turnMs/1000) + '秒' : ''}</th><th>积分</th><th>盈亏</th><th>身份</th></tr>`;
+  let html = `<table><tr><th>#</th><th>记分牌 · 盲注 10/20 · 初始 5000</th><th>积分</th><th>胜率</th><th>盈亏</th><th>身份</th></tr>`;
   rows.forEach((p, i) => {
     const delta = p.stack - 5000;
     const roles = [];
@@ -906,10 +906,12 @@ function renderScoreboard(m){
     if (p.isHost) roles.push('<span class="badge">房主</span>');
     const deltaHtml = delta > 0 ? `<span class="badge up">+${delta}</span>`
       : delta < 0 ? `<span class="badge down">${delta}</span>` : '±0';
+    const st = p.stats || { hands: 0, wins: 0 };
+    const wr = st.hands > 0 ? Math.round(st.wins / st.hands * 100) + '%' : '—';
     html += `<tr class="${p.seat === m.you ? 'me' : ''}">
       <td>${i + 1}</td>
       <td><span class="sbd">${avatarHTML(p, 26, 12)}<span>${esc(p.name)}</span>${p.title ? `<span class="titlechip">${esc(p.title)}</span>` : ''}</span></td>
-      <td><b>${p.stack}</b></td><td>${deltaHtml}</td><td>${roles.join('')}</td>
+      <td><b>${p.stack}</b></td><td>${wr}（${st.wins}/${st.hands}）</td><td>${deltaHtml}</td><td>${roles.join('')}</td>
     </tr>`;
   });
   html += '</table>';
@@ -1016,7 +1018,8 @@ function openProfile(){
   send({ t: 'getProfile' });
 }
 function renderProfile(u){
-  $('pStats').textContent = `玩过 ${u.stats.hands} 手 · 赢 ${u.stats.wins} 手 · UID:${u.id.slice(0, 8)}`;
+  const wr = u.stats.hands > 0 ? Math.round(u.stats.wins / u.stats.hands * 100) : 0;
+  $('pStats').textContent = `玩过 ${u.stats.hands} 手 · 赢 ${u.stats.wins} 手 · 胜率 ${wr}% · UID:${u.id.slice(0, 8)}`;
   $('pName').value = u.name;
   $('pBio').value = u.bio || '';
   editAvatar = u.avatar || '';

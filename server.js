@@ -270,9 +270,11 @@ function nextConnectedIdx(room, from){
 
 /* ============ 消息广播（个性化：只发自己的底牌） ============ */
 function publicPlayer(room, p, seat){
+  const uu = usersById.get(p.userId);
   return {
     seat: p.idx,
     name: p.name,
+    stats: uu ? uu.stats : { hands: 0, wins: 0 },
     avatar: p.avatar || '',
     frame: p.frame || 'none',
     title: p.title || '',
@@ -688,6 +690,12 @@ function finishHand(room){
   }
   room.state = 'over';
   broadcast(room);
+  // 幽灵牌局防护：所有人都断线时暂停自动开局，有人回来再继续
+  if (connectedCount(room) === 0) {
+    room.stage = 'idle';
+    addLog(room, '⏸ 所有人都离开了，房间暂停——有人回来时自动继续');
+    return;
+  }
   // 自动开始下一手
   room.autoTimer = setTimeout(() => {
     room.autoTimer = null;
@@ -776,6 +784,15 @@ function joinRoom(ws, room, user){
   ws.roomCode = room.code;
   safeSend(ws, { t: 'welcome', room: room.code, seat: idx, mode: room.mode });
   broadcast(room);
+  resumeIfPaused(room);
+}
+function resumeIfPaused(room){
+  if (room.handRunning || room.state !== 'over' || room.autoTimer || room.gameOver) return;
+  const seated = room.players.filter(q => !q.out && !q.waiting && q.stack > 0);
+  if (seated.length >= 2) {
+    addLog(room, '▶ 玩家回归，牌局自动继续');
+    startHand(room);
+  }
 }
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 512 * 1024 });
