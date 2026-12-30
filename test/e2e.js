@@ -68,7 +68,7 @@ class Bot {
         if (s && s.myTurn) {
           const me = s.players[s.you];
           const r = Math.random();
-          if (r < 0.2) b.act({ type: 'raise', amount: s.currentBet + s.minRaise });
+          if (!s.raiseLocked && r < 0.2) b.act({ type: 'raise', amount: s.currentBet + s.minRaise });
           else if (r < 0.6) b.act({ type: 'call' });
           else if (s.currentBet > me.bet) b.act({ type: 'fold' });
           else b.act({ type: 'check' });

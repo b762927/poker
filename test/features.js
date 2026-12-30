@@ -64,6 +64,17 @@ async function client() {
   b.ws.send(frame);
   assert.deepEqual(await packet,Buffer.concat([Buffer.from([0,0]),frame]));
   await b.request({t:'emote',seat:1,kind:'hammer'},'emote',m=>m.kind==='hammer');
+  const first=await b.request({t:'start'},'state',s=>s.actor>=0);
+  const pair=[b,other],raiser=pair[first.actor],caller=pair[1-first.actor];
+  const facing=caller.request(null,'state',s=>s.myTurn&&s.raiseLocked);
+  raiser.ws.send(JSON.stringify({t:'act',act:{type:'raise',amount:100}}));
+  const raised=await facing;
+  assert.equal(raised.currentBet,100);
+  assert.equal(raised.players[first.actor].bet,100);
+  assert.equal(raised.players[first.actor].stack,4900);
+  await caller.request({t:'act',act:{type:'raise',amount:200}},'notice',m=>m.text.includes('只能'));
+  const flop=await caller.request({t:'act',act:{type:'call'}},'state',s=>s.stage==='flop'&&s.actor>=0);
+  assert(!flop.raiseLocked&&flop.currentBet===0&&flop.pot===200&&flop.board.length===3);
   other.ws.close();
   const state=await a.request({t:'practice',count:5,maxRounds:3,mode:'short'},'state',s=>s.players.length===6);
   assert(state.practice && state.players.slice(1).every(p=>p.bot&&!p.hole));

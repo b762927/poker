@@ -231,16 +231,14 @@ function newRoom(mode, maxRounds){
     maxRounds: Math.max(0, parseInt(maxRounds, 10) || 0), // 0 = 不限轮数
     roundSize: 0,          // 一轮 = 开赛时在座玩家各当一次小盲的手数
     sbSeat: -1, bbSeat: -1,
-    riverLock: false,      // 最后一手河牌圈锁定加注
-    riverRaised: false,
-    raisesThisRound: 0,    // 本圈加注次数（防无限拉锯）
+    raiseLocked: false,  // 盲注不计，每个发牌阶段只允许一次主动下注或加注
     maxBet: 500,           // 每手单注上限（0 = 不限，房主可调）
     turnMs: TURN_MS,       // 每步行动限时（房主可调）
     hostSeat: -1,
     players: [],          // 按座位顺序
     deck: [],
     board: [],
-    currentBet: 0, minRaise: BB,
+    currentBet: 0, minRaise: MIN_BET,
     dealer: 0,
     actor: -1,
     stage: 'idle',
@@ -339,8 +337,7 @@ function stateFor(room, seat){
     totalHands: room.maxRounds > 0 ? room.maxRounds * Math.max(1, room.roundSize) : 0,
     sbSeat: room.sbSeat,
     bbSeat: room.bbSeat,
-    riverLock: room.riverLock,
-    riverLocked: room.riverLock && room.riverRaised,
+    raiseLocked: room.raiseLocked,
     turnEndsAt: room.pending ? room.pending.startedAt + (room.turnMs || TURN_MS) : 0,
     maxBet: room.maxBet,
     minBet: MIN_BET,
@@ -378,6 +375,7 @@ function postBlind(room, p, amt, label){
   addLog(room, `${p.name} ${label} ${amt}`);
 }
 function collectBets(room){
+  room.raiseLocked = false;
   for (const p of room.players) { p.bet = 0; p.hasActed = false; }
   room.currentBet = 0;
   room.minRaise = MIN_BET;
@@ -392,7 +390,12 @@ function findNextNeedingAction(room, start){
   }
   return -1;
 }
+function legalRaise(room, amount){
+  return !room.raiseLocked && Number.isInteger(amount)
+    && amount >= room.currentBet + MIN_BET && amount <= (room.maxBet || 1000000000);
+}
 function applyAction(room, p, act){
+  if (act.type==='raise' && !legalRaise(room,act.amount)) return;
   room.actor = -1; // 行动后立刻清除，避免旧状态让客户端误以为还在等他
   const toCall = room.currentBet - p.bet; // 记分制：分数不够也照跟（记负分）
   if (act.type === 'fold') {
@@ -409,23 +412,14 @@ function applyAction(room, p, act){
       addLog(room, `${p.name} 跟注 ${toCall}${p.stack < 0 ? '（欠分）' : ''}`);
     }
   } else if (act.type === 'raise') {
-    // 最后一手河牌圈：一旦有人加注，禁止再反加，只能跟注或弃牌；每圈最多 20 次加注防无限拉锯
-    if ((room.riverLock && room.riverRaised) || room.raisesThisRound >= 20) {
-      applyAction(room, p, { type: 'call' });
-      return;
-    }
-    let raiseTo = Math.round(+act.amount || 0);
-    if (room.maxBet > 0 && raiseTo > room.maxBet) raiseTo = room.maxBet; // 每手单注上限
-    if (raiseTo < MIN_BET) raiseTo = MIN_BET;
-    if (raiseTo <= room.currentBet) { applyAction(room, p, { type: 'call' }); return; } // 低于当前注 → 自动跟注
+    const raiseTo = act.amount;
     const prevBet = room.currentBet;
     const add = raiseTo - p.bet;
     p.stack -= add; p.bet = raiseTo; p.committed += add;
     room.currentBet = raiseTo;
     if (raiseTo >= 100) room.raised100 = true;
     room.minRaise = MIN_BET;
-    if (room.riverLock) room.riverRaised = true;
-    room.raisesThisRound++;
+    room.raiseLocked = true;
     for (const q of room.players) {
       if (q !== p && !q.folded && !q.out) q.hasActed = false;
     }
@@ -470,7 +464,10 @@ function settlePending(room, seat, act){
     const a = (act && typeof act.type === 'string') ? act : autoAct(room, room.players[seat]);
     if (!['call','check','raise','fold'].includes(a.type)) return;
     if (a.type === 'check' && room.players[seat].bet < room.currentBet) return;
-    if (a.type === 'raise' && (!Number.isFinite(a.amount) || a.amount > 1000000000)) return;
+    if (a.type === 'raise' && !legalRaise(room,a.amount)) {
+      safeSend(room.players[seat].ws,{t:'notice',text:room.raiseLocked?'本轮已有人下注，只能跟注或弃牌':'请检查本轮下注总额'});
+      return;
+    }
     pd.finish(a);
   }
 }
@@ -521,11 +518,7 @@ async function startHand(room){
 
   room.handNo++;
   if (room.handNo === 1) room.roundSize = seated.length; // 一轮 = 开赛时在座玩家各当一次小盲
-  room.riverLock = false;
-  room.riverRaised = false;
-  room.raisesThisRound = 0;
-  const totalHands = room.maxRounds > 0 ? room.maxRounds * Math.max(1, room.roundSize) : 0;
-  const isLastHand = totalHands > 0 && room.handNo >= totalHands;
+  room.raiseLocked = false;
   let d = room.dealer;
   for (let k = 0; k < room.players.length; k++) {
     d = (d + 1) % room.players.length;
@@ -561,7 +554,7 @@ async function startHand(room){
   room.sbSeat = sbIdx;
   room.bbSeat = bbIdx;
   room.currentBet = Math.max(...room.players.map(p => p.bet));
-  room.minRaise = BB;
+  room.minRaise = MIN_BET;
 
   broadcast(room, { notice: `第 ${room.handNo} 手开始` });
 
@@ -575,11 +568,6 @@ async function startHand(room){
   for (const [st, cnt] of streets) {
     collectBets(room);
     room.stage = st;
-    if (st === 'river' && isLastHand) {
-      room.riverLock = true;
-      room.riverRaised = false;
-      addLog(room, '🏁 最后一手河牌圈：加注锁定——有人加注后其余人只能跟注或弃牌，跟注闭合立即摊牌');
-    }
     for (let i = 0; i < cnt; i++) room.board.push(room.deck.pop());
     const RANK_LABEL = { 2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A' };
     const SUITS = ['♠','♥','♦','♣'];
@@ -620,8 +608,9 @@ async function bettingLoop(room, startCursor, token){
       const pair = p.hole[0].r === p.hole[1].r;
       const made = room.board.length ? Math.floor(bestHand([...p.hole,...room.board],room.mode)/15**5) : 0;
       const strong = made >= 2 || pair || (!room.board.length && high >= 12);
-      const raise = room.raisesThisRound < 2 && Math.random() < (strong ? .34 : .06);
-      applyAction(room,p,raise ? { type:'raise',amount:room.currentBet+40 } :
+      const amount = Math.min(room.currentBet+40, room.maxBet || 1000000000);
+      const raise = legalRaise(room,amount) && Math.random() < (strong ? .34 : .06);
+      applyAction(room,p,raise ? { type:'raise',amount } :
         {type:cost ? (!strong && cost>20 && Math.random()<.38 ? 'fold':'call') : 'check'});
       broadcast(room);
       continue;
@@ -766,8 +755,7 @@ function restartGame(room){
   room.state = 'idle';
   room.handNo = 0;
   room.roundSize = 0;
-  room.riverLock = false;
-  room.riverRaised = false;
+  room.raiseLocked = false;
   room.sbSeat = -1;
   room.bbSeat = -1;
   room.gameOver = false;
@@ -1172,6 +1160,7 @@ const server = http.createServer((req, res) => {
     ['/mic-worklet.js',['mic-worklet.js','text/javascript; charset=utf-8']],
     ['/throws.js',['throws.js','text/javascript; charset=utf-8']],
     ['/harbor.js',['harbor.js','text/javascript; charset=utf-8']],
+    ['/bet-controls.js',['bet-controls.js','text/javascript; charset=utf-8']],
     ['/music.js',['music.js','text/javascript; charset=utf-8']],
     ['/bg-default.mp3',['bg-default.mp3','audio/mpeg']],
     ['/bg-raise.mp3',['bg-raise.mp3','audio/mpeg']]]);

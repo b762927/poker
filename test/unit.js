@@ -19,7 +19,7 @@ function fakeEl(id) {
       add() {}, remove() {},
       toggle(c, force) {}, contains() { return false; },
     },
-    addEventListener() {},
+    addEventListener() {}, setAttribute(name,value){this[name]=value},
     scrollTop: 0, scrollHeight: 0,
     set innerHTML(v) { this._html = v; },
     get innerHTML() { return this._html; },
@@ -31,6 +31,7 @@ const ctx = vm.createContext({
   document: { getElementById: fakeEl },
   console, setTimeout: fn => setTimeout(fn, 0), Math, Date, Promise, Set, Array, Object,
 });
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'bet-controls.js'),'utf8'),ctx);
 vm.runInContext(code, ctx);
 const run = e => vm.runInContext(e, ctx);
 
@@ -120,6 +121,20 @@ const splitPot = run(`(() => {
   return G.players.map(p=>p.stack).join(',');
 })()`);
 assert(splitPot === '925,1125,950', `平分底池错误: ${splitPot}（期望 925,1125,950）`);
+
+assert(run(`(() => {
+  const a=makePlayer('你',true,0), b=makePlayer('B',false,1);
+  G.players=[a,b];
+  collectBets();
+  applyAction(a,{type:'raise',amount:100});
+  applyAction(b,{type:'raise',amount:200});
+  if(!G.raiseLocked || G.currentBet!==100 || b.bet!==0 || b.hasActed) return false;
+  applyAction(b,{type:'call'});
+  if(b.bet!==100) return false;
+  collectBets();
+  applyAction(b,{type:'raise',amount:10});
+  return G.raiseLocked && b.bet===10 && G.currentBet===10;
+})()`), '单机每个发牌阶段只允许一次主动下注');
 
 if (failed) { console.error(`\n单元测试失败 ${failed} 项`); process.exit(1); }
 console.log('单元测试全部通过 ✅');

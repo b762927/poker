@@ -345,15 +345,14 @@
       <button id="btnRaise" class="raise">加注</button>
     </div>
     <div class="row raise-row" id="raiseRow" style="display:none">
-      <span class="raise-label">加注到</span>
-      <input type="number" id="raiseInput" step="1" min="1" inputmode="numeric" />
-      <span class="raise-label" id="raiseRange" style="opacity:.8"></span>
-      <button id="b10" class="ghost small">+10</button>
-      <button id="b20" class="ghost small">+20</button>
-      <button id="b50" class="ghost small">+50</button>
-      <button id="b100" class="ghost small">+100</button>
-      <button id="b200" class="ghost small">+200</button>
-      <button id="b500" class="ghost small">+500</button>
+      <label class="raise-label" for="raiseInput">本轮总额</label>
+      <input type="number" id="raiseInput" step="1" min="10" inputmode="numeric" aria-label="本轮下注总额" />
+      <button id="b10" class="ghost small">10</button>
+      <button id="b20" class="ghost small">20</button>
+      <button id="b50" class="ghost small">50</button>
+      <button id="b100" class="ghost small">100</button>
+      <button id="b200" class="ghost small">200</button>
+      <button id="b500" class="ghost small">500</button>
       <button id="btnAllIn" class="danger small">全下</button>
     </div>
     <div class="row" id="hostRow" style="display:none">
@@ -454,6 +453,7 @@
 </div>
 
 <script src="harbor.js"></script>
+<script src="bet-controls.js"></script>
 <script src="music.js"></script>
 <script src="throws.js"></script>
 <script src="mic.js"></script>
@@ -525,7 +525,7 @@ let token = localStorage.getItem('poker_token') || '';
 let me = null;           // 当前登录用户
 let myRoomCode = localStorage.getItem('poker_room') || '';
 let pendingHello = null; // 认证完成后要发送的 create/join
-let pendingRaise = 0;
+const betControls=createBetControls(act);
 let chatLog = [];
 let reconnectTimer = null;
 let reconnectDelay = 1500;
@@ -855,24 +855,8 @@ function renderScoreboard(m){
     </tr>`;
   });
   html += '</table>';
-  if (m.riverLock) html += `<div style="font-size:12px;color:#ffe9a8;margin-top:6px">🏁 ${m.riverLocked ? '最后一手河牌圈：加注已锁定，只能跟注或弃牌' : '最后一手：河牌圈加注将锁定'}</div>`;
+  if (m.raiseLocked && m.state==='playing') html+='<div>本轮已下注，只能跟注或弃牌</div>';
   $('scoreboard').innerHTML = html;
-}
-
-function updateRaiseLabel(m){
-  const me = m.players[m.you];
-  if (pendingRaise <= m.currentBet) {
-    const owe = m.currentBet - me.bet;
-    $('btnRaise').textContent = owe > 0 ? `跟注 ${owe}` : '过牌';
-    $('btnRaise').classList.remove('raise');
-    $('btnRaise').classList.add('primary');
-  } else {
-    $('btnRaise').textContent = `加注到 ${pendingRaise}`;
-    $('btnRaise').classList.add('raise');
-    $('btnRaise').classList.remove('primary');
-  }
-  const maxTo = m.maxBet > 0 ? m.maxBet : '不限';
-  $('raiseRange').textContent = `（加投 10~${Math.max(10, (m.maxBet || 500) - m.currentBet)}，或输总额 ${Math.max(10, m.currentBet + (m.minRaise || 10))}~${maxTo}）`;
 }
 
 function updateControls(m){
@@ -897,7 +881,7 @@ function updateControls(m){
       const sec = Math.max(0, Math.ceil((m.turnEndsAt - Date.now()) / 1000));
       remain = `（剩 ${sec} 秒）`;
     }
-    $('statusMsg').textContent = `轮到你行动 ${remain}`;
+    $('statusMsg').textContent = `${m.raiseLocked?'请跟注或弃牌':'轮到你行动'} ${remain}`;
     $('actionRow').style.display = 'flex';
     const toCall = m.currentBet - me_.bet;
     $('btnCheck').style.display = toCall <= 0 ? '' : 'none';
@@ -910,18 +894,13 @@ function updateControls(m){
     $('btnFold').textContent = '弃牌';
     $('btnFold').classList.remove('armed');
 
-    const maxTo = m.maxBet > 0 ? m.maxBet : Infinity;
-    pendingRaise = Math.min(maxTo, Math.max(m.currentBet+10, Math.round(pendingRaise || 50)));
-    $('raiseInput').value = pendingRaise;
-    $('raiseRow').style.display = 'flex';
-    $('btnRaise').style.display = m.riverLocked || m.currentBet >= maxTo ? 'none' : '';
-    if (m.riverLocked || m.currentBet >= maxTo) $('raiseRow').style.display='none';
-    updateRaiseLabel(m);
+    betControls.show({key:[m.room,m.handNo,m.stage,m.turnEndsAt].join('/'),
+      currentBet:m.currentBet, minimum:m.minBet, cap:m.maxBet, player:me_, locked:m.raiseLocked, initial:50});
   } else {
     $('actionRow').style.display = 'none';
-    $('raiseRow').style.display = 'none';
+    betControls.hide();
     const actorP = m.players[m.actor];
-    const lockHint = m.riverLocked ? '｜🔒 加注已锁定' : '';
+    const lockHint = m.raiseLocked ? '｜🔒 加注已锁定' : '';
     if (m.state === 'playing' && actorP) {
       $('statusMsg').textContent = `等待 ${esc(actorP.name)} 行动…${actorP.connected ? '' : '（托管中）'}${lockHint}`;
     } else if (m.gameOver) {
@@ -1040,15 +1019,6 @@ function seatDom(seat){
   const el = $('seat' + seat);
   return el ? el.querySelector('.avx') : null;
 }
-function setRaiseTo(v){
-  const m = S; if (!m) return;
-  const maxTo = m.maxBet > 0 ? m.maxBet : Infinity;
-  v = Math.min(maxTo, Math.max(10, Math.round(v)));
-  pendingRaise = v;
-  $('raiseInput').value = v;
-  updateRaiseLabel(m);
-}
-
 function bindUI(){
   /* 认证 */
   const setTab = mode => {
@@ -1160,42 +1130,6 @@ function bindUI(){
   });
   $('btnCheck').addEventListener('click', () => act({ type: 'check' }));
   $('btnCall').addEventListener('click', () => act({ type: 'call' }));
-  $('btnRaise').addEventListener('click', () => act({ type: 'raise', amount: pendingRaise }));
-
-  const quickBet = n => {
-    // 快捷按钮按当前注增加
-    if (n <= S.currentBet) {
-      // n 低于当前注（扑克规则不允许）→ 自动变跟注/过牌，并明确提示
-      const me = S.players[S.you];
-      const owe = S.currentBet - me.bet;
-      if (owe > 0) { toast(`${n} 低于当前注 ${S.currentBet}，已自动跟注`); act({ type: 'call' }); }
-      else { toast(`${n} 低于当前注，已自动过牌`); act({ type: 'check' }); }
-      return;
-    }
-    pendingRaise = Math.min(n, S.maxBet > 0 ? S.maxBet : n);
-    $('raiseInput').value = pendingRaise;
-    updateRaiseLabel(S);
-    act({ type: 'raise', amount: pendingRaise });
-  };
-  $('b10').addEventListener('click', () => quickBet(S.currentBet+10));
-  $('b20').addEventListener('click', () => quickBet(S.currentBet+20));
-  $('b50').addEventListener('click', () => quickBet(S.currentBet+50));
-  $('b100').addEventListener('click', () => quickBet(S.currentBet+100));
-  $('b200').addEventListener('click', () => quickBet(S.currentBet+200));
-  $('b500').addEventListener('click', () => quickBet(S.currentBet+500));
-  $('raiseInput').addEventListener('input', () => {
-    if (!S) return;
-    const maxTo = S.maxBet > 0 ? S.maxBet : Infinity;
-    pendingRaise = Math.min(maxTo, Math.max(10, Math.round(+$('raiseInput').value || 50)));
-    updateRaiseLabel(S);
-  });
-  $('btnAllIn').addEventListener('click', () => {
-    const me_ = S.players[S.you];
-    const allTo = me_.bet + me_.stack;
-    if (allTo <= S.currentBet) act({ type: 'call' });
-    else setRaiseTo(allTo);
-  });
-
   /* 房主 */
   $('btnStart').addEventListener('click', () => send({ t: 'start' }));
   $('btnRestart').addEventListener('click', () => send({ t: 'restart' }));
@@ -1279,7 +1213,7 @@ function bindUI(){
   setInterval(() => {
     if (S && S.myTurn && S.turnEndsAt) {
       const sec = Math.max(0, Math.ceil((S.turnEndsAt - Date.now()) / 1000));
-      $('statusMsg').textContent = `轮到你行动（剩 ${sec} 秒）`;
+      $('statusMsg').textContent = `${S.raiseLocked?'请跟注或弃牌':'轮到你行动'}（剩 ${sec} 秒）`;
     }
   }, 1000);
 }

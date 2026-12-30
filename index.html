@@ -169,12 +169,14 @@
       <button id="btnRaise" class="raise">加注</button>
     </div>
     <div class="row raise-row" id="raiseRow" style="display:none">
-      <span style="font-size:12.5px;color:#9fb3a3">加注到</span>
-      <input type="number" id="raiseInput" step="10" min="10" style="width:96px;background:#1c2620;color:#e8e4d8;border:1px solid #3a4a3e;border-radius:9px;padding:9px 6px;font-size:15px;text-align:center" />
+      <label class="raise-label" for="raiseInput">本轮总额</label>
+      <input type="number" id="raiseInput" step="1" min="10" inputmode="numeric" aria-label="本轮下注总额" />
       <button id="b10" class="ghost small">10</button>
       <button id="b20" class="ghost small">20</button>
       <button id="b50" class="ghost small">50</button>
       <button id="b100" class="ghost small">100</button>
+      <button id="b200" class="ghost small">200</button>
+      <button id="b500" class="ghost small">500</button>
       <button id="btnAllIn" class="danger small">全下</button>
     </div>
     <div class="row" id="nextRow" style="display:none">
@@ -186,6 +188,7 @@
 </div>
 
 <script src="harbor.js"></script>
+<script src="bet-controls.js"></script>
 <script src="music.js"></script>
 <script>
 'use strict';
@@ -308,7 +311,7 @@ const G = {
   handNo: 0,
   handEnded: false,
   humanTurn: false,
-  pendingRaiseTo: 0,
+  raiseLocked: false,
   gen: 0,
   gameOver: false,
   statusMsg: '',
@@ -369,6 +372,7 @@ function postBlind(p, amt, label){
 }
 
 function collectBets(){
+  G.raiseLocked = false;
   for (const p of G.players) { p.bet = 0; p.hasActed = false; }
   G.currentBet = 0;
   G.minRaise = MIN_BET;
@@ -413,7 +417,9 @@ function applyAction(p, act){
     return;
   }
   if (act.type === 'raise') {
-    let raiseTo = Math.max(Math.round(act.amount), G.currentBet + MIN_BET); // 最低投注 10
+    if (G.raiseLocked || !Number.isInteger(act.amount) || act.amount < G.currentBet+MIN_BET) return;
+    const raiseTo = act.amount;
+    G.raiseLocked = true;
     const prevBet = G.currentBet;
     const add = raiseTo - p.bet;
     p.stack -= add;
@@ -477,6 +483,7 @@ function aiDecide(p){
   const rnd = Math.random();
 
   const tryRaise = (frac) => {
+    if(G.raiseLocked) return {type:toCall>0?'call':'check'};
     const potAfter = pot + toCall;
     let target = G.currentBet + Math.max(G.minRaise, Math.round(potAfter * frac / 10) * 10);
     // 电脑不主动欠分：加注上限不超过自己现有分数
@@ -560,6 +567,7 @@ async function startHand(){
   G.stage = 'preflop';
   G.state = 'playing';
   G.raised100 = false;
+  G.raiseLocked = false;
 
   for (const p of G.players) {
     p.hole = [];
@@ -652,7 +660,6 @@ async function runBetting(startCursor, gen){
     const p = G.players[idx];
 
     if (p.isHuman) {
-      prepareHumanTurn();
       G.statusMsg = '轮到你行动';
       G.humanTurn = true;
       render();
@@ -672,16 +679,6 @@ async function runBetting(startCursor, gen){
       if (G.handEnded) return;
     }
   }
-}
-
-function prepareHumanTurn(){
-  const p = G.players[0];
-  const toCall = G.currentBet - p.bet;
-  const pot = totalCommitted();
-  const minTo = G.currentBet + G.minRaise; // 最低加注 = 当前注 + 10
-  let def = G.currentBet + Math.round((pot + toCall) * 0.5 / 10) * 10;
-  def = Math.max(minTo, def);
-  G.pendingRaiseTo = Math.round(def / 10) * 10;
 }
 
 function winByFold(p){
@@ -764,9 +761,8 @@ function endGame(){
 const $ = id => document.getElementById(id);
 const aiRow = $('aiRow'), boardEl = $('board'), potLabel = $('potLabel'), stageLabel = $('stageLabel'),
       heroCards = $('heroCards'), heroMeta = $('heroMeta'), heroEl = $('heroArea'),
-      statusMsg = $('statusMsg'), actionRow = $('actionRow'), raiseRow = $('raiseRow'), nextRow = $('nextRow'),
-      btnFold = $('btnFold'), btnCheck = $('btnCheck'), btnCall = $('btnCall'), btnRaise = $('btnRaise'),
-      btnAllIn = $('btnAllIn'),
+      statusMsg = $('statusMsg'), actionRow = $('actionRow'), nextRow = $('nextRow'),
+      btnFold = $('btnFold'), btnCheck = $('btnCheck'), btnCall = $('btnCall'),
       btnNext = $('btnNext'), btnRestart = $('btnRestart'), oppCountEl = $('oppCount'), logEl = $('log'),
       modeEl = $('gameMode');
 
@@ -849,15 +845,13 @@ function renderLog(){
   logEl.scrollTop = logEl.scrollHeight;
 }
 
-function updateRaiseLabel(){
-  btnRaise.textContent = `加注到 ${G.pendingRaiseTo}`;
-}
+const betControls=createBetControls(humanAct);
 
 function updateControls(){
   const human = G.players[0];
   if (G.state === 'over') {
     actionRow.style.display = 'none';
-    raiseRow.style.display = 'none';
+    betControls.hide();
     nextRow.style.display = 'flex';
     btnNext.textContent = G.gameOver ? '↻ 再来一局' : '下一手 ▶';
     statusMsg.textContent = G.statusMsg || '';
@@ -874,15 +868,12 @@ function updateControls(){
     btnCall.style.display = toCall > 0 ? '' : 'none';
     btnCall.textContent = `跟注 ${toCall}`;
 
-    const minTo = G.currentBet + G.minRaise;
-    G.pendingRaiseTo = Math.max(minTo, Math.round((G.pendingRaiseTo || minTo) / 10) * 10);
-    $('raiseInput').value = G.pendingRaiseTo;
-    raiseRow.style.display = 'flex';
-    btnRaise.style.display = '';
-    updateRaiseLabel();
+    if(G.raiseLocked)statusMsg.textContent='本轮已下注，请跟注或弃牌';
+    betControls.show({key:G.gen+'/'+G.stage,currentBet:G.currentBet,minimum:MIN_BET,
+      player:human,locked:G.raiseLocked,initial:50});
   } else {
     actionRow.style.display = 'none';
-    raiseRow.style.display = 'none';
+    betControls.hide();
     btnCheck.style.display = '';
     btnCall.style.display = '';
     statusMsg.textContent = G.statusMsg || '';
@@ -902,37 +893,10 @@ function humanAct(act){
   if (humanResolve) { const r = humanResolve; humanResolve = null; r(); }
 }
 
-function setRaiseTarget(t){
-  const minTo = G.currentBet + G.minRaise;
-  t = Math.max(minTo, Math.round(t / 10) * 10);
-  G.pendingRaiseTo = t;
-  $('raiseInput').value = t;
-  updateRaiseLabel();
-}
-
 function bindEvents(){
   btnFold.addEventListener('click', () => humanAct({ type: 'fold' }));
   btnCheck.addEventListener('click', () => humanAct({ type: 'check' }));
   btnCall.addEventListener('click', () => humanAct({ type: 'call' }));
-  btnRaise.addEventListener('click', () => humanAct({ type: 'raise', amount: G.pendingRaiseTo }));
-
-  const quickRaise = n => setRaiseTarget(G.currentBet + n);
-  $('b10').addEventListener('click', () => quickRaise(10));
-  $('b20').addEventListener('click', () => quickRaise(20));
-  $('b50').addEventListener('click', () => quickRaise(50));
-  $('b100').addEventListener('click', () => quickRaise(100));
-  $('raiseInput').addEventListener('input', () => {
-    const minTo = G.currentBet + G.minRaise;
-    G.pendingRaiseTo = Math.max(minTo, Math.round((+$('raiseInput').value || minTo) / 10) * 10);
-    updateRaiseLabel();
-  });
-  btnAllIn.addEventListener('click', () => {
-    const p = G.players[0];
-    const allTo = p.bet + p.stack;
-    if (allTo <= G.currentBet) humanAct({ type: 'call' });
-    else setRaiseTarget(allTo);
-  });
-
   const restartFromSelectors = () => initGame(+oppCountEl.value, modeEl.value);
   btnNext.addEventListener('click', () => {
     if (G.state !== 'over') return;
