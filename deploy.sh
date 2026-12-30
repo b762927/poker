@@ -16,8 +16,11 @@ echo "    Node $(node -v)"
 
 echo "==> 2/5 拉取游戏代码"
 cd /opt
-rm -rf poker
-git clone -q https://github.com/b762927/poker.git
+if [ -d poker/.git ]; then
+  git -C poker pull --ff-only
+else
+  git clone -q https://github.com/b762927/poker.git
+fi
 cd poker
 
 echo "==> 3/5 安装依赖"

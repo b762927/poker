@@ -15,3 +15,8 @@ cloudflared-linux-*
 
 # 调试副本
 server_debug.js
+
+users.json.tmp
+sessions.json.tmp
+
+voice-packs/

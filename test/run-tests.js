@@ -42,19 +42,25 @@ function waitHealth(port, tries = 30) {
   await runNode(path.join(__dirname, 'unit.js'));
 
   console.log('== 2/3 启动测试服务器（8099）==');
-  const fk = spawn('fuser', ['-k', '8099/tcp'], { stdio: 'ignore' });
-  fk.on('error', () => {}); // 机器上没有 fuser 时忽略（端口通常本来就空闲）
+  const fs = require('fs');
+  const dataDir = fs.mkdtempSync(path.join(require('os').tmpdir(),'poker-tests-'));
+  const adminKey=require('crypto').randomBytes(24).toString('hex');
+  const probe = require('net').createServer();
+  await new Promise((resolve,reject)=>probe.once('error',reject).listen(8099,()=>probe.close(resolve)));
   const server = spawn(process.execPath, ['server.js', '8099'], {
-    stdio: 'ignore',
+    stdio: ['ignore','ignore','inherit'],
+    env:{...process.env,PORT:'8099',INVITE_CODE:'',POKER_DATA_DIR:dataDir,POKER_ADMIN_KEY:adminKey,POKER_HOST:'127.0.0.1'},
     cwd: path.join(__dirname, '..'),
   });
   try {
     await waitHealth(8099);
     console.log('== 3/3 端到端与轮数测试 ==');
-    await runNode(path.join(__dirname, 'match.js'), { TEST_URL: 'ws://localhost:8099' });
-    await runNode(path.join(__dirname, 'e2e.js'), { TEST_URL: 'ws://localhost:8099' });
+    await runNode(path.join(__dirname, 'match.js'), { TEST_URL: 'ws://127.0.0.1:8099' });
+    await runNode(path.join(__dirname, 'e2e.js'), { TEST_URL: 'ws://127.0.0.1:8099' });
+    await runNode(path.join(__dirname,'features.js'),{CHECK_MATCH:'1',TEST_URL:'ws://127.0.0.1:8099',POKER_ADMIN_KEY:adminKey,POKER_DATA_DIR:dataDir});
     console.log('\n🎉 全部测试通过');
   } finally {
     server.kill('SIGKILL');
+    fs.rmSync(dataDir,{recursive:true,force:true,maxRetries:3});
   }
 })().catch(e => { console.error('\n❌ ' + e.message); process.exit(1); });

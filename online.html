@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>德州扑克 · 联机对战</title>
+<title>泥工论剑 · 联机对战</title>
 <style>
   *{box-sizing:border-box;touch-action:manipulation}
   html,body{margin:0;padding:0}
@@ -39,15 +39,6 @@
   .avx img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
   .avx .ph{width:100%;height:100%;border-radius:50%;display:flex;align-items:center;justify-content:center;
     font-weight:800;color:#9fb3a3;background:#2a382f}
-  .avx.f-copper{border-color:#b87333;box-shadow:0 0 8px rgba(184,115,51,.5)}
-  .avx.f-silver{border-color:#cfd6dd;box-shadow:0 0 10px rgba(207,214,221,.5)}
-  .avx.f-gold{border-color:#ffd257;box-shadow:0 0 12px rgba(255,210,87,.55)}
-  .avx.f-royal{border-color:#b48cff;box-shadow:0 0 6px #b48cff,0 0 14px rgba(180,140,255,.6),inset 0 0 4px rgba(180,140,255,.5)}
-  .avx.f-supreme{border-color:#ffe27a;animation:supremeGlow 1.4s ease-in-out infinite}
-  @keyframes supremeGlow{
-    0%,100%{box-shadow:0 0 6px #ffd257,0 0 12px rgba(255,210,87,.45),inset 0 0 4px rgba(255,210,87,.3)}
-    50%{box-shadow:0 0 16px #ffe98a,0 0 30px rgba(255,190,60,.85),inset 0 0 8px rgba(255,220,120,.7)}
-  }
   .titlechip{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;
     background:linear-gradient(135deg,#4a3b78,#6b4fa8);color:#efe6ff;margin-left:4px;vertical-align:middle;white-space:nowrap}
 
@@ -195,7 +186,7 @@
   .emote-menu{position:fixed;background:#1d2822;border:1px solid #3a4a3e;border-radius:12px;padding:6px;display:flex;gap:4px;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.5)}
   .emote-menu button{background:none;border:none;font-size:26px;padding:6px 8px;border-radius:8px}
   .emote-menu button:hover{background:#2c3a30}
-  .fly-emoji{position:fixed;font-size:26px;z-index:80;pointer-events:none;transition:all .7s cubic-bezier(.4,0,.85,1)}
+
 
   .scoreboard{margin-top:12px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 14px;font-size:13px;overflow-x:auto}
   .scoreboard table{width:100%;border-collapse:collapse;min-width:420px}
@@ -232,114 +223,27 @@
   .modal .btnrow{display:flex;gap:10px;margin-top:14px}
   .modal .btnrow button{flex:1}
 
-  /* ===== fit-scale 动态缩放（JS 控制，保证一屏无滚动） ===== */
-  #game.fitted{transform-origin:top left;overflow:visible}
-  body.fitted-mode{overflow:hidden !important}
-
-  /* ===== 手机横屏：强制一屏放下（禁止滚动） ===== */
-  @media (orientation:landscape) and (max-height:520px){
-    html,body{height:100%;max-height:100%;overflow:hidden}
-    .wrap{padding:3px 8px;height:100%;display:flex;flex-direction:column}
-    header{margin-bottom:2px;gap:5px}
-    .pill{padding:2px 8px;font-size:11px}
-    h1{display:none}
-    #connStatus,#roundPill{display:none}
-    .table{min-height:0;flex:1;border-radius:56px;padding:6px 14px 8px}
-    .ai-row{min-height:0;flex:1;gap:8px;align-items:center}
-    .seat{width:104px;padding:3px 5px 5px}
-    .seat .avx{width:26px;height:26px}
-    .seat .name{font-size:11px;min-height:14px}
-    .seat .cards{min-height:36px;margin:2px 0}
-    .card{width:24px;height:35px}
-    .card .corner{font-size:7px;top:1px;left:2px}
-    .card .big{font-size:12px}
-    .card.lg{width:30px;height:43px}
-    .card.lg .corner{font-size:8px;top:1px;left:2px}
-    .card.lg .big{font-size:15px}
-    .hero{padding:3px 10px;gap:8px}
-    .hero .avx{width:32px;height:32px}
-    .hero-meta{font-size:11px;min-width:100px}
-    .hero-meta b{font-size:13px}
-    .middle{gap:3px;margin:0}
-    .pot{font-size:11.5px;padding:2px 10px}
-    .stage{font-size:10px}
-    .controls{margin-top:3px;gap:3px}
-    .status{font-size:11.5px;min-height:13px}
-    #actionRow{gap:7px}
-    #actionRow button{min-height:36px;min-width:60px;font-size:13.5px;padding:7px 10px}
-    #btnCall{font-size:14px}
-    .raise-row{padding:4px 8px;gap:6px}
-    .raise-row input{width:64px;padding:6px 4px;font-size:14px}
-    .raise-row .small{padding:6px 8px;font-size:12px}
-    .bottom{margin-top:3px;gap:6px}
-    .log{display:none}
-    .chatbox{flex:1 1 100%}
-    .chat-msgs{height:40px;font-size:11px;line-height:1.4}
-    .chat-head{padding:2px 10px}
-    .chat-input input{padding:5px 10px}
-    .chat-input button{padding:6px 12px}
-    .scoreboard{display:none}
-    .modal{max-height:92vh}
-  }
-
-  /* ===== fitted-land：横屏宽屏布局（牌桌为主 + 右侧栏），不再扁平缩放 ===== */
-  body.fitted-land #game{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,300px);
-    grid-template-rows:auto minmax(0,1fr) auto;gap:8px;
-    grid-template-areas:"hdr side" "tbl side" "ctl side";height:100%;padding:4px 10px}
-  body.fitted-land header{grid-area:hdr;margin-bottom:0}
-  body.fitted-land .table{grid-area:tbl;min-height:0}
-  body.fitted-land .controls{grid-area:ctl;margin-top:0}
-  body.fitted-land .bottom{grid-area:side;display:flex;flex-direction:column;gap:6px;margin:0;flex-wrap:nowrap;min-height:0}
-  body.fitted-land .chatbox{flex:1 1 auto;min-height:0}
-  body.fitted-land .chat-msgs{height:auto;flex:1;min-height:0}
-  body.fitted-land .chat-head{padding:3px 10px}
-  body.fitted-land .chat-input input{padding:6px 10px}
-  body.fitted-land .chat-input button{padding:6px 12px}
-  body.fitted-land .scoreboard{display:block;flex:0 0 auto;max-height:42%;overflow-y:auto;font-size:12px;padding:6px 8px}
-  body.fitted-land .log{display:none}
-  body.fitted-land .ai-row{min-height:0;flex:1;align-items:center;gap:10px}
-  body.fitted-land .seat{width:120px;padding:4px 6px 6px}
-  body.fitted-land .seat .avx{width:34px;height:34px}
-  body.fitted-land .seat .cards{min-height:44px;margin:3px 0}
-  body.fitted-land .card{width:28px;height:40px}
-  body.fitted-land .card.lg{width:36px;height:52px}
-  body.fitted-land .card.lg .big{font-size:19px}
-  body.fitted-land .hero{padding:4px 12px}
-  body.fitted-land .hero .avx{width:38px;height:38px}
-  body.fitted-land .controls .status{min-height:14px}
-  body.fitted-land #actionRow button{min-height:44px}
-  /* 全屏时让整页铺满 */
-  html:fullscreen, html:-webkit-full-screen{height:100%;width:100%;background:#101613}
-  html:fullscreen body, html:-webkit-full-screen body{height:100%;overflow:hidden}
-  .wrap:fullscreen{background:radial-gradient(circle at 50% -10%, #22352b 0%, #101613 60%, #0a0d0b 100%);display:flex;flex-direction:column;height:100%;width:100%;overflow:hidden;padding:4px 10px}
-
-  .toast{
-    position:fixed;top:16px;left:50%;transform:translateX(-50%);
-    background:#2b3a2f;border:1px solid #4a5c4e;color:#e8e4d8;font-size:13.5px;
-    padding:9px 20px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.5);
-    opacity:0;transition:opacity .25s;pointer-events:none;z-index:99;max-width:86vw;text-align:center;
-  }
-  .toast.show{opacity:1}
-
-  @media (max-width:640px){
-    .table{border-radius:70px;padding:12px 12px 14px}
-    .seat{width:136px}
-    .card{width:38px;height:55px}
-    .card.lg{width:50px;height:72px}
-    .card .big{font-size:19px}
-    .card.lg .big{font-size:25px}
-    .hero-meta{min-width:130px}
-    #actionRow button{min-width:84px}
-  }
 </style>
-</head>
-<body>
+<link rel="stylesheet" href="/table.css"></head>
+<body data-view="auth">
+<div class="brand">
+<svg viewBox="0 0 320 165" aria-hidden="true">
+ <defs><linearGradient id="foil" x2=".3" y2="1"><stop stop-color="#fffde1"/><stop offset=".5" stop-color="#fdc675"/><stop offset=".72" stop-color="#bb7233"/><stop offset="1" stop-color="#ffe4a5"/></linearGradient></defs>
+ <g fill="none" stroke="url(#foil)" stroke-width="2">
+ <path d="M160 3 241 84 160 163 79 84Z M160 12 232 84 160 154 88 84Z"/>
+ <path d="M123 46 73 66 5 66 77 82M110 105 52 91 24 79M138 127 78 110 56 100M197 46 247 66 315 66 243 82M210 105 268 91 296 79M182 127 242 110 264 100"/>
+ </g>
+ <path fill="url(#foil)" d="M160 24C145 51 105 63 113 94Q123 125 154 105L145 131H175L166 105Q197 125 207 94C215 63 175 51 160 24Z"/>
+ <path fill="#132345" d="M156 55V87H138ZM162 43V87H188ZM132 91H190L183 99H142Z"/>
+ <path class="glint" fill="white" d="M210 17 213 31 227 34 213 37 210 51 207 37 193 34 207 31Z"/>
+</svg>
+<strong>泥工论剑</strong><span>♠　德州扑克　·　TEXAS HOLD’EM　♠</span></div>
 <div class="toast" id="toast"></div>
 
 <!-- ===== 登录 / 注册 ===== -->
 <div class="authbox" id="authScreen">
-  <h2>♠ 德州扑克 ♥</h2>
-  <div class="sub">联机对战 · 账号登录</div>
+  <h2>欢迎入座</h2>
+  <div class="sub">好友约局　·　AI 陪练</div>
   <div class="tabs">
     <button id="tabLogin" class="on">登录</button>
     <button id="tabRegister">注册</button>
@@ -350,6 +254,7 @@
   <input type="text" id="authInvite" maxlength="16" placeholder="邀请码（房间设置后必填）" style="display:none" />
   <div class="btnrow"><button class="primary" id="btnAuthGo">登 录</button></div>
   <div class="err" id="authErr"></div>
+  <a class="solo" href="/single">免登录试玩单机版 →</a>
   <div class="tip">
     · 注册账号 + 昵称，战绩（手数/胜场）自动累积；改名不影响账号<br>
     · 登录一次后会自动保持登录，刷新/重开都无需重输<br>
@@ -384,13 +289,14 @@
       <option value="0">不限轮数</option>
     </select>
   </div>
-  <input type="text" id="roomInput" maxlength="4" placeholder="输入 4 位房间码加入" style="text-transform:uppercase;text-align:center;letter-spacing:4px" />
+  <div class="practice"><select id="opponents" aria-label="电脑对手人数"><option value="1">1 位 AI</option><option value="2" selected>2 位 AI</option><option value="3">3 位 AI</option><option value="4">4 位 AI</option><option value="5">5 位 AI</option></select><button id="practice">♠　AI 陪练</button></div>
+  <input type="text" id="roomInput"  maxlength="4" placeholder="输入 4 位房间码加入" style="text-transform:uppercase;text-align:center;letter-spacing:4px" />
   <div class="btnrow">
     <button class="primary" id="btnCreate">创建房间</button>
     <button class="ghost" id="btnJoin">加入房间</button>
   </div>
   <div class="tip">
-    创建房间后把<b style="color:#ffd257">房间码</b>发给朋友加入；初始 5000 分 · 盲注 10/20 · 单注上限 500（房主可调）· 每步限时 30 秒（房主可调）。
+    陪练不计战绩。创建房间后把<b style="color:#ffd257">房间码</b>发给朋友加入；初始 5000 分 · 盲注 10/20 · 单注上限 500（房主可调）· 每步限时 30 秒（房主可调）。
   </div>
 </div>
 
@@ -405,8 +311,13 @@
     <span class="pill" id="modePill">标准 52 张</span>
     <span class="pill" id="roundPill" style="display:none"></span>
     <span class="pill" id="connStatus">未连接</span>
-    <button class="ghost small" id="btnFull">⛶ 全屏</button>
-    <button class="ghost small" id="btnLeaveRoom">离开牌桌</button>
+    <button class="ghost small" id="music">♫ 音乐</button>
+    <button id="mic" class="ghost small" aria-pressed="false" title="按住实时说话，松开关闭麦克风">🎙 按住说</button>
+    <button class="ghost small" id="talk">语音</button>
+    <button class="ghost small" id="social">聊天</button>
+    <button class="ghost small" id="scores">战绩</button>
+    <button class="ghost small" id="btnFull" >⛶ 全屏</button>
+    <button class="ghost small" id="btnLeaveRoom">离开</button>
     <button class="ghost small" id="btnLogoutG">退出登录</button>
   </header>
 
@@ -474,6 +385,8 @@
     </div>
   </div>
 
+  <div id="speaking" hidden></div>
+  <div id="voices" hidden><button id="speakerMute"></button></div>
   <div class="bottom">
     <div class="log" id="log"></div>
     <div class="chatbox">
@@ -529,7 +442,7 @@
     <input type="text" id="pName" maxlength="12" />
     <label>个性签名（30 字内）</label>
     <input type="text" id="pBio" maxlength="30" placeholder="写点什么介绍自己…" />
-    <label>头像框（打牌升级解锁）</label>
+    <label>头像框 · 点击预览，升级解锁</label>
     <div class="optgrid" id="frameGrid"></div>
     <label>称号</label>
     <div class="optgrid" id="titleGrid"></div>
@@ -540,6 +453,10 @@
   </div>
 </div>
 
+<script src="harbor.js"></script>
+<script src="music.js"></script>
+<script src="throws.js"></script>
+<script src="mic.js"></script>
 <script>
 'use strict';
 
@@ -615,7 +532,7 @@ let reconnectDelay = 1500;
 let authMode = 'login';
 let foldArmed = false, foldArmTimer = null;
 let emojiOpen = false;
-let suppressReconnect = false;
+
 
 function showConfirm(text, onYes){
   $('confirmText').textContent = text;
@@ -625,6 +542,13 @@ function showConfirm(text, onYes){
 }
 
 function setView(v){
+  document.body.dataset.view=v;
+  if (v!=='game') {
+    mic.stop();music.stop();stopVoice();
+    $('game').classList.remove('chat-open','score-open');
+    $('voices').hidden=true;
+    document.querySelectorAll('.emote-menu').forEach(el=>el.style.display='none');
+  }
   $('authScreen').style.display = v === 'auth' ? 'block' : 'none';
   $('lobby').style.display = v === 'lobby' ? 'block' : 'none';
   $('game').style.display = v === 'game' ? 'block' : 'none';
@@ -637,7 +561,7 @@ function avatarHTML(u, sizePx, fontSize){
   const frame = u && u.frame ? 'f-' + u.frame : '';
   const inner = u && u.avatar
     ? `<img src="${esc(u.avatar)}" alt="">`
-    : `<span class="ph">${esc((u && u.name ? u.name[0] : '?'))}</span>`;
+    : `<span class="ph">${u?.bot ? ['','🦊','🐼','🐯','🐻','🐰'][u.seat] : esc((u && u.name ? u.name[0] : '?'))}</span>`;
   return `<span class="avx ${frame}" style="width:${sizePx}px;height:${sizePx}px;font-size:${fontSize}px">${inner}</span>`;
 }
 function toast(text){
@@ -653,6 +577,7 @@ function connect(){
   setConnStatus('连接服务器中…', '#e0a53a');
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(proto + '://' + location.host);
+  ws.binaryType='arraybuffer';
   ws.onopen = () => {
     reconnectDelay = 1500;
     if (token) {
@@ -663,12 +588,15 @@ function connect(){
     }
   };
   ws.onmessage = e => {
+    if (e.target!==ws) return;
+    if (e.data instanceof ArrayBuffer) return mic.receive(e.data);
     let m; try { m = JSON.parse(e.data); } catch(err){ return; }
     handleMsg(m);
   };
   ws.onclose = () => {
+    mic.stop();
     if (!me) { setConnStatus('未连接', '#f1998f'); return; }
-    if (suppressReconnect) { setConnStatus('未连接', '#f1998f'); return; }
+
     setConnStatus('断开，重连中…', '#f1998f');
     toast('连接断开，正在重连…');
     clearTimeout(reconnectTimer);
@@ -744,9 +672,18 @@ function handleMsg(m){
     case 'notice':
       toast(m.text);
       break;
+    case 'voice': {
+      const lang=validLanguage(m.lang);
+      const player=S?.players[m.seat], line=voiceLines[lang][m.clip];
+      if(!player || !line) break;
+      chatLog.push({from:player.name,avatar:player.avatar,text:'🔊 '+languageNames[lang]+' · '+line});
+      renderChat();
+      toast(player.name+'　'+line);
+      if (!muted) playVoice(lang,m.clip,m.audio);
+      break;
+    }
     case 'emote': {
-      const EMOJI_MAP = { flower: '🌹', egg: '🥚', tomato: '🍅' };
-      const emo = EMOJI_MAP[m.kind] || '🌸';
+      const emo = throwIcons[m.kind];
       if (S) {
         const from = S.players[m.fromSeat], to = S.players[m.toSeat];
         if (from && to) {
@@ -754,7 +691,7 @@ function handleMsg(m){
           renderChat();
         }
       }
-      flyEmoji(seatDom(m.fromSeat), seatDom(m.toSeat), emo);
+      throwAt(m.fromSeat,m.toSeat,m.kind);
       break;
     }
     case 'profileData':
@@ -785,42 +722,14 @@ function handleMsg(m){
 }
 
 /* ---------- 渲染 ---------- */
-function render(m){ renderSeats(m); renderBoard(m); renderHero(m); renderLog(m); renderScoreboard(m); updateControls(m); renderRoundPill(m); fitLayout(); }
+function render(m){
+  music.sync(m.raised100);
+  $('roomCode').textContent=m.practice?'AI 陪练':m.room;
+  $('heroArea').classList.toggle('active',m.myTurn);
+  $('game').classList.toggle('acting',m.myTurn);
+  renderSeats(m); renderBoard(m); renderHero(m); renderLog(m); renderScoreboard(m); updateControls(m); renderRoundPill(m); }
 
 /* fit-scale：横屏/全屏时把整个牌桌精确缩放到一屏放下（物理保证无滚动） */
-function fitLayout(){
-  const g = $('game');
-  if (!g || g.style.display === 'none') return;
-  const vw = window.innerWidth, vh = window.innerHeight;
-  const compact = !!(document.fullscreenElement || document.webkitFullscreenElement) || (vw > vh && vh < 560);
-  if (!compact) {
-    if (g.classList.contains('fitted')) {
-      g.classList.remove('fitted');
-      document.body.classList.remove('fitted-mode');
-      g.style.transform = ''; g.style.width = '';
-    }
-    return;
-  }
-  document.body.classList.add('fitted-mode');
-  g.classList.add('fitted');
-  // 横屏：启用宽屏 grid 布局（牌桌为主 + 侧边栏），避免等比缩放导致内容扁平
-  if (vw > vh) document.body.classList.add('fitted-land'); else document.body.classList.remove('fitted-land');
-  // 先还原，测量内容自然尺寸
-  g.style.transform = ''; g.style.width = '';
-  const needW = Math.max(g.scrollWidth, document.documentElement.scrollWidth, 360);
-  const needH = Math.max(g.scrollHeight, document.documentElement.scrollHeight, 300);
-  const s = Math.min(vw / needW, vh / needH, 1);
-  if (s < 0.99 && vw <= vh) {
-    // 仅竖屏全屏使用等比缩放；横屏交给 grid 布局自适应
-    g.style.transform = `scale(${s.toFixed(4)})`;
-    g.style.width = Math.round(vw / s) + 'px';
-  }
-}
-window.addEventListener('resize', fitLayout);
-window.addEventListener('orientationchange', () => setTimeout(fitLayout, 350));
-document.addEventListener('fullscreenchange', () => setTimeout(fitLayout, 120));
-document.addEventListener('webkitfullscreenchange', () => setTimeout(fitLayout, 120));
-
 function renderRoundPill(m){
   const el = $('roundPill');
   if (m.totalHands > 0) {
@@ -847,6 +756,7 @@ function renderSeats(m){
   for (const p of m.players) {
     if (p.seat === m.you) continue;
     const cls = ['seat'];
+    if(p.bot) cls.push('bot');
     if (p.out) cls.push('out');
     else if (p.folded) cls.push('folded');
     if (m.actor === p.seat) cls.push('active');
@@ -864,10 +774,10 @@ function renderSeats(m){
     const dealer = p.dealer ? '<span class="dealer">D</span>' : '';
     const title = p.title ? `<span class="titlechip">${esc(p.title)}</span>` : '';
     const cards = p.hole ? p.hole.map(a => cardHTML(asCard(a), !p.revealed)).join('') : '';
-    const bet = (!p.out && p.bet > 0) ? `<div class="bet-pill">下注 ${p.bet}</div>` : '';
+    const bet = (!p.out && p.bet > 0) ? `<div class="bet-pill">下注 <b>${p.bet}</b></div>` : '';
 
     html += `<div class="${cls.join(' ')}" id="seat${p.seat}" data-seat="${p.seat}">
-      ${avatarHTML(p, 42, 16)}
+      ${avatarHTML(p.bot ? {...p,frame:['none','copper','silver','gold','royal','supreme'][p.seat]} : p, 42, 16)}
       <div class="name">${dealer}${esc(p.name)}${title} ${tags.join('')}</div>
       <div class="cards">${cards}</div>
       <div class="stack">${p.out ? '已出局' : `积分 ${p.stack}${p.stack < 0 ? '（欠）' : ''}`}</div>
@@ -938,7 +848,7 @@ function renderScoreboard(m){
       : delta < 0 ? `<span class="badge down">${delta}</span>` : '±0';
     const st = p.stats || { hands: 0, wins: 0 };
     const wr = st.hands > 0 ? Math.round(st.wins / st.hands * 100) + '%' : '—';
-    html += `<tr class="${p.seat === m.you ? 'me' : ''}">
+    html += `<tr data-seat="${p.seat}" class="${p.seat === m.you ? 'me' : ''}">
       <td>${i + 1}</td>
       <td><span class="sbd">${avatarHTML(p, 26, 12)}<span>${esc(p.name)}</span>${p.level ? `<span style="font-size:10px;color:#8fb0a0">Lv.${p.level}</span>` : ''}${p.title ? `<span class="titlechip">${esc(p.title)}</span>` : ''}</span></td>
       <td><b>${p.stack}</b></td><td>${wr}（${st.wins}/${st.hands}）</td><td>${deltaHtml}</td><td>${roles.join('')}</td>
@@ -973,7 +883,7 @@ function updateControls(m){
   if (m.state === 'playing') $('hostRow').style.display = 'none';
   else {
     $('hostRow').style.display = isHost ? 'flex' : 'none';
-    $('btnStart').style.display = m.players.filter(p => p.connected && !p.out).length >= 2 ? '' : 'none';
+    $('btnStart').style.display = !m.gameOver && m.players.filter(p => p.connected && !p.out).length >= 2 ? '' : 'none';
     $('btnStart').textContent = m.state === 'over' && !m.gameOver ? '下一手 ▶' : '开始牌局 ▶';
     $('modeSwitch').value = m.mode;
     $('roundsSwitch').value = String(m.maxRounds);
@@ -1001,10 +911,11 @@ function updateControls(m){
     $('btnFold').classList.remove('armed');
 
     const maxTo = m.maxBet > 0 ? m.maxBet : Infinity;
-    pendingRaise = Math.min(maxTo, Math.max(10, Math.round(pendingRaise || 50)));
+    pendingRaise = Math.min(maxTo, Math.max(m.currentBet+10, Math.round(pendingRaise || 50)));
     $('raiseInput').value = pendingRaise;
     $('raiseRow').style.display = 'flex';
-    $('btnRaise').style.display = '';
+    $('btnRaise').style.display = m.riverLocked || m.currentBet >= maxTo ? 'none' : '';
+    if (m.riverLocked || m.currentBet >= maxTo) $('raiseRow').style.display='none';
     updateRaiseLabel(m);
   } else {
     $('actionRow').style.display = 'none';
@@ -1027,11 +938,11 @@ function updateControls(m){
 /* ---------- 个人资料 ---------- */
 const FRAMES_DEF = [
   { k:'none',    name:'无框',   need:'' },
-  { k:'copper',  name:'铜框',   need:'Lv.2' },
-  { k:'silver',  name:'银框',   need:'Lv.3' },
-  { k:'gold',    name:'金框',   need:'Lv.5' },
-  { k:'royal',   name:'王者框', need:'Lv.6' },
-  { k:'supreme', name:'至尊闪光框', need:'胜场 100' },
+  { k:'copper',  name:'熔岩之心',   need:'Lv.2' },
+  { k:'silver',  name:'极地冰晶',   need:'Lv.3' },
+  { k:'gold',    name:'日耀之翼',   need:'Lv.5' },
+  { k:'royal',   name:'紫电星轨', need:'Lv.6' },
+  { k:'supreme', name:'赤金王冠', need:'胜场 100' },
 ];
 const TITLES_DEF = [
   { k:'',      name:'无称号' },
@@ -1055,11 +966,12 @@ function renderProfile(u){
   editAvatar = u.avatar || '';
   const pAv = $('pAv');
   pAv.outerHTML = avatarHTML({ ...u, avatar: editAvatar }, 88, 34).replace('class="avx', 'id="pAv" class="avx');
+  $('pAv').parentElement.dataset.preview=u.frame||'none';
   const fg = $('frameGrid');
   fg.innerHTML = FRAMES_DEF.map(f => {
     const locked = !u.unlockedFrames.includes(f.k);
     const sel = (u.frame || 'none') === f.k;
-    const demo = avatarHTML({ name: me.name, avatar: editAvatar, frame: f.k }, 30, 12);
+    const demo = avatarHTML({ name: me.name, avatar: editAvatar, frame: f.k }, 44, 18);
     return `<div class="opt ${sel ? 'on' : ''} ${locked ? 'lock' : ''}" data-frame="${f.k}">
       ${demo}<div>${f.name}</div>${locked ? `<div style="color:#7f938a">🔒 ${f.need}</div>` : ''}</div>`;
   }).join('');
@@ -1071,7 +983,10 @@ function renderProfile(u){
       <div style="font-size:15px;padding:6px 0">${t.name === '无称号' ? '—' : esc(t.name)}</div><div>${esc(t.name)}</div>${locked ? `<div style="color:#7f938a">🔒 ${t.need || ''}</div>` : ''}</div>`;
   }).join('');
   fg.querySelectorAll('.opt').forEach(el => el.addEventListener('click', () => {
-    if (el.classList.contains('lock')) { toast('还没解锁，多打几手吧！'); return; }
+    const key=el.dataset.frame;
+    $('pAv').className='avx f-'+key;
+    $('pAv').parentElement.dataset.preview=key;
+    if (el.classList.contains('lock')) { toast('仅预览 · '+FRAMES_DEF.find(f=>f.k===key).need+' 解锁'); return; }
     fg.querySelectorAll('.opt').forEach(x => x.classList.remove('on'));
     el.classList.add('on');
   }));
@@ -1109,7 +1024,7 @@ function handleAvatarFile(file){
       g.drawImage(img, (128 - img.width * scale) / 2, (128 - img.height * scale) / 2, img.width * scale, img.height * scale);
       editAvatar = c.toDataURL('image/jpeg', 0.82);
       const pAv = $('pAv');
-      pAv.outerHTML = avatarHTML({ name: me.name, avatar: editAvatar, frame: (me.frame||'none') }, 88, 34).replace('class="avx', 'id="pAv" class="avx');
+      pAv.outerHTML = avatarHTML({ name: me.name, avatar: editAvatar, frame: pAv.parentElement.dataset.preview||'none' }, 88, 34).replace('class="avx', 'id="pAv" class="avx');
       toast('头像已选择，点“保存”生效');
     };
     img.src = reader.result;
@@ -1124,23 +1039,6 @@ function seatDom(seat){
   if (seat === S.you) return $('heroAv');
   const el = $('seat' + seat);
   return el ? el.querySelector('.avx') : null;
-}
-function flyEmoji(fromEl, toEl, emoji){
-  if (!fromEl || !toEl) return;
-  const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
-  const el = document.createElement('div');
-  el.className = 'fly-emoji';
-  el.textContent = emoji;
-  el.style.left = (a.left + a.width / 2 - 14) + 'px';
-  el.style.top = (a.top + a.height / 2 - 14) + 'px';
-  document.body.appendChild(el);
-  requestAnimationFrame(() => {
-    el.style.left = (b.left + b.width / 2 - 14) + 'px';
-    el.style.top = (b.top + b.height / 2 - 14) + 'px';
-    el.style.opacity = '0.15';
-    el.style.transform = 'scale(1.7)';
-  });
-  setTimeout(() => el.remove(), 800);
 }
 function setRaiseTo(v){
   const m = S; if (!m) return;
@@ -1179,6 +1077,7 @@ function bindUI(){
   $('authPass').addEventListener('keydown', e => { if (e.key === 'Enter') doAuth(); });
 
   /* 大厅 */
+  $('practice').onclick=()=>send({t:'practice',count:+$('opponents').value,mode:$('modeSelect').value,maxRounds:+$('roundsSelect').value});
   $('btnCreate').addEventListener('click', () => {
     pendingHello = { t: 'create', mode: $('modeSelect').value, maxRounds: +$('roundsSelect').value };
     send(pendingHello); pendingHello = null;
@@ -1208,9 +1107,10 @@ function bindUI(){
     showConfirm('离开牌桌后，你的座位会保留并由系统托管，随时可以回来。确定离开吗？', () => {
       myRoomCode = '';
       localStorage.removeItem('poker_room');
-      suppressReconnect = true;
-      setTimeout(() => { suppressReconnect = false; }, 2000);
-      try { ws.close(); } catch (e) {}
+      ws.onclose=null;
+      ws.close();
+      ws=null;
+      connect();
       S = null;
       setView('lobby');
       showLobby();
@@ -1221,7 +1121,7 @@ function bindUI(){
 
   /* 全屏 + 横屏锁定 */
   $('btnFull').addEventListener('click', async () => {
-    const el = document.querySelector('.wrap');
+    const el = document.documentElement;
     const isFs = document.fullscreenElement || document.webkitFullscreenElement;
     try {
       if (!isFs) {
@@ -1263,7 +1163,7 @@ function bindUI(){
   $('btnRaise').addEventListener('click', () => act({ type: 'raise', amount: pendingRaise }));
 
   const quickBet = n => {
-    // 绝对额度语义：点 n = 下注到 n
+    // 快捷按钮按当前注增加
     if (n <= S.currentBet) {
       // n 低于当前注（扑克规则不允许）→ 自动变跟注/过牌，并明确提示
       const me = S.players[S.you];
@@ -1277,12 +1177,12 @@ function bindUI(){
     updateRaiseLabel(S);
     act({ type: 'raise', amount: pendingRaise });
   };
-  $('b10').addEventListener('click', () => quickBet(10));
-  $('b20').addEventListener('click', () => quickBet(20));
-  $('b50').addEventListener('click', () => quickBet(50));
-  $('b100').addEventListener('click', () => quickBet(100));
-  $('b200').addEventListener('click', () => quickBet(200));
-  $('b500').addEventListener('click', () => quickBet(500));
+  $('b10').addEventListener('click', () => quickBet(S.currentBet+10));
+  $('b20').addEventListener('click', () => quickBet(S.currentBet+20));
+  $('b50').addEventListener('click', () => quickBet(S.currentBet+50));
+  $('b100').addEventListener('click', () => quickBet(S.currentBet+100));
+  $('b200').addEventListener('click', () => quickBet(S.currentBet+200));
+  $('b500').addEventListener('click', () => quickBet(S.currentBet+500));
   $('raiseInput').addEventListener('input', () => {
     if (!S) return;
     const maxTo = S.maxBet > 0 ? S.maxBet : Infinity;
@@ -1348,7 +1248,7 @@ function bindUI(){
   const emoteMenu = document.createElement('div');
   emoteMenu.className = 'emote-menu';
   emoteMenu.style.display = 'none';
-  emoteMenu.innerHTML = `<button data-k="flower">🌹</button><button data-k="egg">🥚</button><button data-k="tomato">🍅</button>`;
+  emoteMenu.innerHTML = `<button data-k="flower">🌹</button><button data-k="egg">🥚</button><button data-k="tomato" title="番茄">🍅</button><button data-k="hammer" title="锤子">🔨</button>`;
   document.body.appendChild(emoteMenu);
   let emoteTargetSeat = -1;
   emoteMenu.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
@@ -1356,7 +1256,8 @@ function bindUI(){
     emoteMenu.style.display = 'none';
   }));
   document.addEventListener('click', e => {
-    const av = e.target.closest && e.target.closest('.seat .avx, .scoreboard .avx');
+    if(e.target.closest('.emote-menu')) return;
+    const av = e.target.closest('.seat, .scoreboard .avx');
     if (av) {
       const host = av.closest('[data-seat]');
       if (host) {
@@ -1364,9 +1265,10 @@ function bindUI(){
         if (S && seatNum !== S.you) {
           e.stopPropagation();
           emoteTargetSeat = seatNum;
-          emoteMenu.style.left = Math.min(e.clientX, window.innerWidth - 180) + 'px';
-          emoteMenu.style.top = Math.min(e.clientY + 6, window.innerHeight - 60) + 'px';
+          panel('');
           emoteMenu.style.display = 'flex';
+          emoteMenu.style.left = Math.max(4,Math.min(e.clientX-60,innerWidth-emoteMenu.offsetWidth-6))+'px';
+          emoteMenu.style.top = Math.max(4,Math.min(e.clientY+6,innerHeight-emoteMenu.offsetHeight-6))+'px';
           return;
         }
       }
@@ -1383,6 +1285,173 @@ function bindUI(){
 }
 function connectReady(){ return ws && ws.readyState === 1; }
 
+const voiceLines={
+  "zh-CN": [
+    "快点嘛！我等到花儿都谢啦！",
+    "哟，这手牌……有点意思！",
+    "嘘，别急，让我想想。",
+    "哇！这手打得漂亮！",
+    "哼，我就不信你还有！",
+    "再来一局嘛，就一局！",
+    "嘿嘿，快叫爸爸！",
+    "芜湖！起飞！",
+    "赶紧赶紧！轮到你啦！",
+    "爷爷们等孙子呢！快点儿！"
+  ],
+  "zh-HK": {
+    "10": "開枱喇，大家坐好！",
+    "11": "我跟注。",
+    "12": "加注！",
+    "13": "呢鋪我棄牌。",
+    "14": "我過牌，到你。",
+    "15": "一齊睇河牌！",
+    "16": "同花順呀！",
+    "17": "最後一手，祝大家好運！",
+    "18": "今晚我請飲茶！",
+    "19": "多謝各位，下次見！"
+},
+  "en-US": [
+    "Come on! Even the flowers have wilted!",
+    "Ooh, now that's an interesting hand.",
+    "Shh. Let me think for a second.",
+    "Wow! Beautiful play!",
+    "No way you've got another one!",
+    "One more hand? Just one!",
+    "Ha! Who’s your daddy?",
+    "Woohoo! We have liftoff!",
+    "Chop-chop! You’re up!",
+    "Grandpa’s waiting, kiddo! Let's go!"
+  ]
+};
+const languageNames={'zh-CN':'普通话','zh-HK':'粵語','en-US':'English'};
+const delivery=[
+  [1.09,1.13],[.94,1.07],[.83,.91],[1.14,1.22],[.96,.88],
+  [1.01,1.18],[1.06,1.08],[1.16,1.3],[1.28,1.15],[1.02,.95]
+];
+function validLanguage(lang){
+  return Object.prototype.hasOwnProperty.call(voiceLines,lang)?lang:'zh-CN';
+}
+let voiceLang=validLanguage(localStorage.pokerVoiceLang);
+let muted=localStorage.voiceMuted==='1';
+const music=tableMusic($('music'));
+const speakerMute=$('speakerMute');
+const mic=tableMic($('mic'),$('speaking'));
+function panel(which){
+  const g=$('game');
+  g.classList.toggle('chat-open',which==='chat'&&!g.classList.contains('chat-open'));
+  g.classList.toggle('score-open',which==='score'&&!g.classList.contains('score-open'));
+  $('voices').hidden=which!=='voice'||!$('voices').hidden;
+}
+$('talk').onclick=()=>{editingClips=false;drawClips();panel('voice')};
+$('social').onclick=()=>panel('chat');
+$('scores').onclick=()=>panel('score');
+$('tableEl').addEventListener('pointerdown',()=>panel(''));
+let lastAudio,lastSpeech,voiceTimer;
+function stopVoice(){
+  clearTimeout(voiceTimer);
+  lastAudio?.pause();
+  lastAudio=null;
+  music.duck(false);
+  lastSpeech=null;
+  window.speechSynthesis?.cancel();
+}
+function playVoice(lang,clip,audio,preview=false){
+  stopVoice();
+  const line=voiceLines[lang][clip];
+  function fallback(){
+    if (preview) toast('本机缺少'+languageNames[lang]+'语音，可导入录音');
+    music.duck(false);
+  }
+  function speak(){
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return fallback();
+    const voices=speechSynthesis.getVoices();
+    const match={'zh-HK':/^(yue|zh-(hk|yue))(-|$)/i,'zh-CN':/^(cmn|zh-(cn|hans)|zh$)/i,'en-US':/^en(-|$)/i}[lang];
+    const voice=voices.find(v=>v.lang===lang)||voices.find(v=>match.test(v.lang.replaceAll('_','-')));
+    if (!voice && voices.length) return fallback();
+    const speech=new SpeechSynthesisUtterance(line);
+    speech.lang=lang;
+    if (voice) speech.voice=voice;
+    [speech.rate,speech.pitch]=delivery[clip%10];
+    lastSpeech=speech;
+    speech.onend=()=>{if(lastSpeech===speech)music.duck(false)};
+    speech.onerror=()=>{if(lastSpeech===speech)fallback()};
+    speechSynthesis.speak(speech);
+  }
+  music.duck(true);
+  voiceTimer=setTimeout(()=>{lastAudio?.pause();music.duck(false)},6000);
+  if (!audio) audio='/voices/'+lang+'-'+clip+'.mp3';
+  if (!audio) return speak();
+  const player=lastAudio=new Audio(audio);
+  player.onended=()=>{if(player===lastAudio)music.duck(false)};
+  player.play().catch(()=>{if(player===lastAudio)speak()});
+}
+function clipKey(i){
+  const prefix='voice_'+me.id+'_';
+  return prefix+(voiceLang==='zh-CN'?'':voiceLang+'_')+i;
+}
+const customize=document.createElement('button');
+customize.textContent='设置我的语音包';
+let editingClips=false;
+function drawClips(){
+  $('voices').replaceChildren();
+  const tabs=document.createElement('div');
+  tabs.className='voice-langs';
+  for (const [lang,label] of Object.entries(languageNames)){
+    const tab=document.createElement('button');
+    tab.textContent=label;
+    tab.setAttribute('aria-pressed',String(lang===voiceLang));
+    tab.onclick=()=>{stopVoice();voiceLang=lang;localStorage.pokerVoiceLang=lang;drawClips()};
+    tabs.append(tab);
+  }
+  $('voices').append(tabs);
+  $('voices').scrollTop=0;
+  // 保留粤语播报编号 10–19，避免旧版个人录音错配。
+  Object.entries(voiceLines[voiceLang]).forEach(([id,line])=>{
+    const clip=Number(id);
+    const b=document.createElement('button');
+    const key=clipKey(clip);
+    const audio=localStorage.getItem(key)||undefined;
+    b.textContent=(editingClips?(audio?'清除 · ':'导入 · '):(audio?'🎙 ':'▷ '))+line;
+    b.onclick=()=>{
+      if(!editingClips){send({t:'voice',lang:voiceLang,clip,audio});panel('');return}
+      if(audio){localStorage.removeItem(key);drawClips();return}
+      const file=document.createElement('input');
+      file.type='file';file.accept='audio/*';
+      file.onchange=()=>{
+        const f=file.files[0];
+        if(!f)return;
+        if(f.size>160000||!/^audio\/(mpeg|wav|mp4|ogg|webm|x-wav|x-m4a)$/.test(f.type))return toast('请选 160 KB 以内的 MP3、WAV、M4A、OGG 或 WebM');
+        const reader=new FileReader();
+        reader.onload=()=>{
+          const preview=new Audio(reader.result);
+          preview.onloadedmetadata=()=>{
+            if(!Number.isFinite(preview.duration)||preview.duration>6)return toast('请使用 6 秒内的录音');
+            try{localStorage.setItem(key,reader.result)}catch{return toast('浏览器存储不足')}
+            drawClips();toast('录音已保存在本机，发送时同桌可听');
+          };
+          preview.onerror=()=>toast('浏览器无法解码这段录音');
+        };
+        reader.readAsDataURL(f);
+      };
+      file.click();
+    };
+    const row=document.createElement('div');
+    row.className='voice-row';
+    const listen=document.createElement('button');
+    listen.textContent='试听';
+    listen.setAttribute('aria-label','试听 '+line);
+    listen.onclick=()=>playVoice(voiceLang,clip,audio,true);
+    row.append(b,listen);
+    $('voices').append(row);
+  });
+  customize.textContent=editingClips?'完成设置 · 录音最多 6 秒':'设置我的语音包';
+  $('voices').append(customize,mute,speakerMute);
+}
+customize.onclick=()=>{editingClips=!editingClips;drawClips()};
+const mute=document.createElement('button');
+function updateMute(){mute.textContent=muted?'开启语音播放':'静音语音包'}
+mute.onclick=()=>{muted=!muted;localStorage.voiceMuted=muted?'1':'0';updateMute();if(muted)stopVoice()};
+updateMute();
 bindUI();
 /* 页面加载：已有 token 则自动登录 */
 if (token) { setConnStatus('登录中…', '#e0a53a'); connect(); }

@@ -1,0 +1,57 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>泥工论剑 · 牌桌管理</title>
+<style>
+*{box-sizing:border-box}body{background:#0b1c30;color:#eef6ff;font:15px system-ui;margin:5vh auto;width:min(1100px,94%)}h1{color:#ffdb89}section,dialog{background:#142d46;padding:20px;border:1px solid #34516b;border-radius:18px;color:inherit}button,input{font:inherit;background:#213e58;color:white;padding:10px;border:1px solid #46627c;border-radius:9px;margin:4px;max-width:100%}button{cursor:pointer}button:hover,button.primary{background:#ffd682;color:#112538}table{border-collapse:collapse;white-space:nowrap;width:100%}td,th{text-align:left;padding:10px;border-bottom:1px solid #33516c}th,small{color:#99bbd1}dialog::backdrop{background:#061121ba}dialog input{display:block;width:95%;margin-bottom:14px}#error,#warn{color:#ffaf98}#metrics{font-size:20px;color:#7fe4d3}
+</style>
+<h1>♠ 牌桌管理</h1>
+<form id="login"><input type="password" id="key" required placeholder="管理密钥"><button class="primary">进入后台</button></form>
+<p id="error" role="alert"></p>
+<section hidden id="panel">
+<p id="metrics"></p><input id="query" placeholder="搜索账号、昵称或 ID"><label><input type="checkbox" id="only">仅在线</label>
+<button id="refresh">刷新</button><button id="add" class="primary">新增用户</button><button onclick="location.reload()">退出</button>
+<div style="overflow:auto"><table><thead><tr><th>状态</th><th>账号 / ID</th><th>昵称</th><th>胜场 / 手数</th><th>最近登录</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<dialog id="editor"><form id="edit"><h2 id="title"></h2>账号<input id="acc" required maxlength="16" placeholder="4–16 位英文、数字或下划线">昵称<input id="nick" required maxlength="12">签名<input id="bio" maxlength="30">密码<input type="password" id="pw" autocomplete="new-password" minlength="4" maxlength="32" placeholder="编辑时留空保留原密码"><p id="warn"></p><button class="primary">保存</button><button type="button" onclick="editor.close()">取消</button></form></dialog>
+<script>
+const el=id=>document.getElementById(id);
+let users=[],current,secret='';
+async function api(method='GET',body){
+ const res=await fetch('/api/admin',{method,headers:{Authorization:'Bearer '+secret},body:JSON.stringify(body)});
+ const data=await res.json();
+ if(!res.ok)throw Error(data.error);
+ return data;
+}
+function show(u){
+ current=u;
+ el('title').textContent=u?'编辑用户':'新增用户';
+ el('acc').disabled=!!u;
+ el('acc').value=u?.account||'';el('nick').value=u?.name||'';el('bio').value=u?.bio||'';
+ el('pw').value='';el('pw').required=!u;el('warn').textContent='';
+ el('editor').showModal();
+}
+function render(){
+ el('rows').replaceChildren();
+ for(const u of users){
+ if((el('only').checked&&!u.online)||![u.name,u.account,u.id].join(' ').toLowerCase().includes(el('query').value.toLowerCase()))continue;
+ const row=el('rows').insertRow();
+ for(const val of [u.online?'🟢 在线':'离线',u.account+' / '+u.id,u.name,u.stats.wins+' / '+u.stats.hands,u.lastLogin?new Date(u.lastLogin).toLocaleString():'—'])row.insertCell().textContent=val;
+ const actions=row.insertCell();
+ for(const label of ['编辑','删除']){
+ const btn=document.createElement('button');btn.textContent=label;actions.append(btn);
+ btn.onclick=async()=>{if(label==='编辑')return show(u);
+ if(confirm('永久删除账号 '+u.account+' 和全部战绩？'))try{await api('DELETE',{id:u.id});await refresh()}catch(e){el('error').textContent=e.message}};
+ }
+ }
+}
+async function refresh(){
+ try{const data=await api();users=data.users;el('metrics').textContent='在线 '+data.online+' 人　活跃房间 '+data.rooms+'　注册用户 '+users.length;
+ el('error').textContent='';el('login').hidden=true;el('panel').hidden=false;render()}
+ catch(e){el('error').textContent=e.message}
+}
+el('login').onsubmit=e=>{e.preventDefault();secret=el('key').value;el('key').value='';refresh()};
+el('refresh').onclick=refresh;el('add').onclick=()=>show(null);
+el('query').oninput=el('only').onchange=render;
+el('edit').onsubmit=async e=>{e.preventDefault();try{
+ await api(current?'PATCH':'POST',{id:current?.id,account:el('acc').value,name:el('nick').value,bio:el('bio').value,password:el('pw').value});
+ el('editor').close();await refresh()}catch(e){el('warn').textContent=e.message}};
+setInterval(()=>{if(!el('panel').hidden&&!document.hidden)refresh()},15000);
+</script></html>

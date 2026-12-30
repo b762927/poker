@@ -5,6 +5,7 @@
   "main": "server.js",
   "type": "commonjs",
   "scripts": {
+    "local": "node local.js",
     "start": "node server.js 8090",
     "dev": "node server.js 8090",
     "test": "node test/run-tests.js"

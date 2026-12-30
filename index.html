@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>德州扑克 · 人机对战</title>
+<title>泥工论剑 · 人机对战</title>
 <style>
   *{box-sizing:border-box}
   html,body{margin:0;padding:0}
@@ -118,9 +118,9 @@
     .card.lg .big{font-size:26px}
   }
 </style>
-</head>
-<body>
-<div class="wrap">
+<link rel="stylesheet" href="table.css"></head>
+<body data-view="game">
+<div class="wrap single" id="game">
   <header>
     <h1>♠ 德州扑克 <span class="sub">人机对战</span> ♥</h1>
     <div class="spacer"></div>
@@ -141,6 +141,8 @@
       </select>
     </label>
     <button id="btnRestart" class="ghost">↻ 重新开始</button>
+    <button class="ghost" id="music">♫ 音乐</button>
+    <label><input type="checkbox" id="history">记录</label>
   </header>
 
   <div class="table" id="tableEl">
@@ -183,6 +185,8 @@
   <div class="log" id="log"></div>
 </div>
 
+<script src="harbor.js"></script>
+<script src="music.js"></script>
 <script>
 'use strict';
 
@@ -417,6 +421,7 @@ function applyAction(p, act){
     p.committed += add;
     G.minRaise = MIN_BET;
     G.currentBet = raiseTo;
+    if (raiseTo >= 100) G.raised100 = true;
     for (const q of G.players) {
       if (q !== p && !q.folded && !q.out) q.hasActed = false;
     }
@@ -554,6 +559,7 @@ async function startHand(){
   G.actor = -1;
   G.stage = 'preflop';
   G.state = 'playing';
+  G.raised100 = false;
 
   for (const p of G.players) {
     p.hole = [];
@@ -771,7 +777,9 @@ function cardHTML(card, faceDown, size){
   return `<div class="${cls}${red}"><span class="corner">${RANK_LABEL[card.r]}<br>${SUITS[card.s]}</span><span class="big">${SUITS[card.s]}</span></div>`;
 }
 
+const music = typeof tableMusic === 'function' ? tableMusic($('music')) : null;
 function render(){
+  music?.sync(G.state === 'playing' && G.raised100);
   renderSeats();
   renderBoard();
   renderHero();

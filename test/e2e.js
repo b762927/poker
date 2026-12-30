@@ -20,14 +20,14 @@ class Bot {
     this.ready = new Promise(res => { authDone = res; });
     let triedLogin = false;
     this.ws.on('open', () => {
-      this.ws.send(JSON.stringify({ t: 'register', account: this.name, name: this.name, password: 'pass1234' }));
+      this.ws.send(JSON.stringify({ t: 'register', account: 'bot_' + Buffer.from(this.name).toString('hex'), name: this.name, password: 'pass1234' }));
     });
     this.ws.on('message', raw => {
       const m = JSON.parse(raw.toString());
       if (m.t === 'authOk') { this.me = m.user; this.token = m.token; authDone(); }
       if (m.t === 'error' && !triedLogin) {
         triedLogin = true; // 注册失败（如账号已存在）→ 尝试登录
-        this.ws.send(JSON.stringify({ t: 'login', account: this.name, password: 'pass1234' }));
+        this.ws.send(JSON.stringify({ t: 'login', account: 'bot_' + Buffer.from(this.name).toString('hex'), password: 'pass1234' }));
       }
       if (m.t === 'state') this.state = m;
       if (m.t === 'chat') this.chatCount++;
