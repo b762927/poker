@@ -38,8 +38,8 @@ if (jade.grantJade(store)) {
   console.log('碧落剑心已发放，账号数',store.users.length,'到期时间',new Date(store.jadeUntil).toISOString());
 } else if (_migrated) saveUsers();
 function saveUsers(){
-  try { writeData(DATA_FILE,store); }
-  catch (e) { console.error('保存 users.json 失败:', e.message); }
+  try { writeData(DATA_FILE,store); return true; }
+  catch (e) { console.error('保存 users.json 失败:', e.message); return false; }
 }
 /* ============ 会话持久化：服务器重启后 token 依然有效（自动登录） ============ */
 const SESSIONS_FILE = path.join(dataDir, 'sessions.json');
@@ -85,7 +85,7 @@ const AVATAR_RE = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/;
 const {XP_LEVELS,levelOf,ranks,unlocked,visibleTitle,visibleFrame}=require('./ranks');
 function publicUser(u){
   const now=Date.now();
-  const available=unlocked(u.stats);
+  const available=unlocked(u.stats,u);
   const frames=available.map(r=>r.frame);
   if(jade.eligible(store,u,now)) frames.push('jade');
   const s = u.stats || { hands: 0, wins: 0 };
@@ -955,7 +955,7 @@ wss.on('connection', (ws, req) => {
           u.name = name;
         }
       }
-      const available=unlocked(u.stats);
+      const available=unlocked(u.stats,u);
       if (m.frame==='jade' && jade.eligible(store,u)) {
         u.wearJade=true;
       } else if (available.some(r=>r.frame===m.frame)) {
@@ -1143,7 +1143,7 @@ setInterval(() => {
 }, 60000);
 
 /* ============ 静态文件（实时读取，改页面立即生效） ============ */
-const admin = require('./admin')({store,usersById,wss,rooms,saveUsers,sessions,saveSessions,hashPassword,ACC_RE,NAME_RE});
+const admin = require('./admin')({safeSend,store,usersById,wss,rooms,saveUsers,sessions,saveSessions,hashPassword,ACC_RE,NAME_RE});
 const server = http.createServer((req, res) => {
   const pathname = (req.url || '/').split('?')[0]; // 带 ?v=2 等参数也能正常访问
   const NO_CACHE = {
@@ -1155,6 +1155,7 @@ const server = http.createServer((req, res) => {
   if (pathname === '/favicon.ico') { res.writeHead(204); res.end(); return; }
   if (pathname === '/api/admin') return admin(req,res);
   const assets = new Map([['/admin',['admin.html','text/html; charset=utf-8']],['/table.css',['table.css','text/css']],
+    ['/chick.svg',['chick.svg','image/svg+xml']],
     ['/mic.js',['mic.js','text/javascript; charset=utf-8']],
     ['/mic-worklet.js',['mic-worklet.js','text/javascript; charset=utf-8']],
     ['/throws.js',['throws.js','text/javascript; charset=utf-8']],

@@ -339,3 +339,28 @@ body[data-view=game] #game{display:grid!important;grid-template-rows:auto minmax
  font-family:serif!important;border-radius:22%!important
 }
 #frameGrid .opt small{display:block;color:#b9d7ef;font-size:11px}
+
+/* 德州扒鸡 */
+:is(.f-chick,[data-frame=chick],[data-preview=chick]){
+ --light:#fff2ab;--base:#ffad27;--deep:#a63319
+}
+.avx.f-chick{outline:2px solid #ffbe39;outline-offset:2px}
+.avx.f-chick:before{
+ background:repeating-conic-gradient(#fff6b0 0deg,#ffb029 18deg,#ff6d32 26deg,#fff4aa 30deg)!important
+}
+.avx[class*="f-"].f-chick:after{
+ content:'';left:16%;width:68%;height:62%;top:-40%;bottom:auto;
+ background:url("chick.svg") center/contain no-repeat;box-shadow:none;border:0;border-radius:0;
+ filter:drop-shadow(0 1px 1px #571a0e80);transform-origin:50% 87%;
+ animation:chickBob 1.85s ease-in-out infinite
+}
+@keyframes chickBob{
+ 0%,50%,100%{transform:rotate(0)}
+ 14%,72%{transform:translateY(-4%) rotate(-16deg)}
+ 33%,86%{transform:translateY(-6%) rotate(16deg)}
+ 59%{transform:translateY(4%) scaleY(.92)}
+}
+#frameGrid [data-frame=chick].opt{padding-top:23px}
+.modal .avrow[data-preview=chick]{padding-top:42px}
+#titleGrid [data-title="德州扒鸡"]:not(.lock){background:linear-gradient(140deg,#992f19,#682347);color:#ffe696}
+@media(prefers-reduced-motion:reduce){.avx.f-chick:after{animation:none!important}}

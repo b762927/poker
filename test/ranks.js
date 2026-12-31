@@ -35,3 +35,6 @@ user.stats.hands++;
 assert(!grant(store,user.account,user.name));
 assert.equal(user.stats.hands,10001);
 console.log('等级、成套解锁及指定账号更新测试通过');
+
+assert(!has(100000,100000,'德州扒鸡'));
+assert.equal(visibleFrame(user,'chick'),'none');

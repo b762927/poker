@@ -933,6 +933,7 @@ function updateControls(m){
 
 /* ---------- 个人资料 ---------- */
 function rankRequirement(r){
+  if(r.manual) return '管理员授予';
   return [r.lv && 'Lv.'+r.lv,r.wins && r.wins+' 胜'].filter(Boolean).join(' 且 ');
 }
 let editAvatar = '';
@@ -976,7 +977,7 @@ function renderProfile(u){
     const key=el.dataset.frame;
     $('pAv').className='avx f-'+key;
     $('pAv').parentElement.dataset.preview=key;
-    if (el.classList.contains('lock')) { toast('仅预览 · '+frames.find(f=>f.k===key).need+' 解锁'); return; }
+    if (el.classList.contains('lock')) { toast('仅预览 · '+frames.find(f=>f.k===key).need); return; }
     fg.querySelectorAll('.opt').forEach(x => x.classList.remove('on'));
     el.classList.add('on');
   }));

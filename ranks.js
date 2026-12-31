@@ -16,15 +16,16 @@ const ranks=[
   {title:'赌神',frame:'royal',name:'紫电星轨',lv:7},
   {title:'至尊赌神',frame:'supreme',name:'赤金王冠',lv:8,wins:1000},
   {title:'德州州长',frame:'governor',name:'州长金印',wins:10000},
+  {title:'德州扒鸡',frame:'chick',name:'摇头小鸡',manual:true},
 ];
-function unlocked(stats){
+function unlocked(stats,user){
   const lv=levelOf(stats||{});
-  return ranks.filter(r=>(!r.lv || lv>=r.lv) && (!r.wins || (stats?.wins||0)>=r.wins));
+  return ranks.filter(r=>r.manual ? !!user?.chickGrantedAt : (!r.lv || lv>=r.lv) && (!r.wins || (stats?.wins||0)>=r.wins));
 }
 function visibleTitle(user){
-  return user?.title && unlocked(user.stats).some(r=>r.title===user.title) ? user.title : '';
+  return user?.title && unlocked(user.stats,user).some(r=>r.title===user.title) ? user.title : '';
 }
 function visibleFrame(user,frame){
-  return frame==='jade'||unlocked(user.stats).some(r=>r.frame===frame) ? frame : 'none';
+  return frame==='jade'||unlocked(user.stats,user).some(r=>r.frame===frame) ? frame : 'none';
 }
 module.exports={XP_LEVELS,levelOf,ranks,unlocked,visibleTitle,visibleFrame};
