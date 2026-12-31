@@ -2,6 +2,10 @@
 # Existing Ubuntu installation. Fetch origin/main before running.
 set -euo pipefail
 cd /opt/poker
+if (( $# != 0 )) && [[ $# != 3 || ${1:-} != --governor ]]; then
+  echo '用法：sudo bash upgrade.sh [--governor 登录账号 当前昵称]'
+  exit 1
+fi
 if [[ $EUID != 0 ]]; then echo '请用 sudo bash 运行'; exit 1; fi
 systemctl is-active --quiet poker
 pid=$(systemctl show -p MainPID --value poker)
@@ -40,6 +44,9 @@ done
 node -e 'const users=require(process.argv[1]).users;if(!Array.isArray(users)||!users.length)throw Error("未找到旧玩家");console.log("已备份玩家数",users.length)' "$backup/users.json"
 git merge --ff-only --no-overwrite-ignore "$target"
 node --check server.js
+if [[ ${1:-} == --governor ]]; then
+  node grant-governor.js "$data/users.json" "$2" "$3"
+fi
 systemctl start poker
 trap - EXIT
 for attempt in {1..10}; do

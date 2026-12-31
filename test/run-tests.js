@@ -40,6 +40,7 @@ function waitHealth(port, tries = 30) {
 (async () => {
   console.log('== 1/3 单元测试 ==');
   await runNode(path.join(__dirname, 'unit.js'));
+  await runNode(path.join(__dirname, 'ranks.js'));
 
   console.log('== 2/3 启动测试服务器（8099）==');
   const fs = require('fs');

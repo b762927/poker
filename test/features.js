@@ -50,6 +50,9 @@ async function client() {
   assert.equal((await api('DELETE',{id})).status,200);
   const a=await client(),b=await client();
   const auth=await a.request({t:'register',...user},'authOk');
+  const denied=await a.request({t:'setProfile',title:'德州州长',frame:'governor'},'profileOk');
+  assert.equal(denied.user.title,'');
+  assert.equal(denied.user.frame,'none');
   await b.request({t:'register',account:'qa_friend',name:'好友测试',password:'qapass'},'authOk');
   assert.equal((await api('GET')).online,2);
   const room=await b.request({t:'create'},'state');

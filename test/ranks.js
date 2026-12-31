@@ -1,0 +1,37 @@
+'use strict';
+const assert=require('assert').strict;
+const {unlocked,visibleTitle,visibleFrame}=require('../ranks');
+const grant=require('../grant-governor');
+const has=(hands,wins,title)=>unlocked({hands,wins}).some(r=>r.title===title);
+assert(!has(100,100,'至尊赌神'));
+assert(!has(8000,999,'至尊赌神'));
+assert(!has(2999,1000,'至尊赌神'));
+assert(has(3000,1000,'至尊赌神'));
+assert.equal(visibleFrame({stats:{hands:8000,wins:999}},'supreme'),'none');
+assert.equal(visibleFrame({stats:{hands:3000,wins:1000}},'supreme'),'supreme');
+assert(!has(10000,9999,'德州州长'));
+assert(has(10000,10000,'德州州长'));
+for(const [hands,title,frame] of [[300,'常客','copper'],[600,'神算子','silver'],[1200,'大赢家','gold'],[4000,'赌神','royal']]){
+  assert(!has(hands-1,0,title));
+  assert(unlocked({hands,wins:0}).some(r=>r.title===title&&r.frame===frame));
+}
+const user={account:'qa_player',name:'测试玩家',title:'至尊赌神',frame:'supreme',stats:{hands:100,wins:100},wearJade:true};
+assert.equal(visibleTitle(user),'');
+assert.equal(visibleFrame(user,user.frame),'none');
+assert.equal(visibleFrame(user,'jade'),'jade');
+const other={account:'qa_other',name:'其他玩家',stats:{hands:1,wins:1}};
+const store={users:[user,other]};
+const original=JSON.stringify(store);
+assert.throws(()=>grant(store,user.account,other.name));
+assert.throws(()=>grant(store,other.account,user.name));
+assert.equal(JSON.stringify(store),original);
+assert(grant(store,user.account,user.name));
+assert.equal(visibleTitle(user),'德州州长');
+assert.equal(visibleFrame(user,'governor'),'governor');
+assert.deepEqual(user.stats,{hands:10000,wins:10000});
+assert.equal(user.wearJade,true);
+assert.deepEqual(other,JSON.parse(original).users[1]);
+user.stats.hands++;
+assert(!grant(store,user.account,user.name));
+assert.equal(user.stats.hands,10001);
+console.log('等级、成套解锁及指定账号更新测试通过');

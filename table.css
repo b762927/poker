@@ -324,3 +324,18 @@ body[data-view=game] #game{display:grid!important;grid-template-rows:auto minmax
  background:linear-gradient(145deg,#138a79,#032736 75%)!important;
  font-family:'Segoe UI Symbol',sans-serif!important;transform:scale(1.12)
 }
+
+/* 德州州长 · 珐琅蓝金印 */
+:is(.f-governor,[data-frame=governor],[data-preview=governor]){
+ --light:#ffe7a0;--base:#cd932f;--deep:#18205a;--crest:'州'
+}
+.avx.f-governor{outline:2px solid #f6c04f;outline-offset:3px}
+.avx.f-governor:before{
+ inset:-18%!important;animation-duration:10s!important;
+ background:repeating-conic-gradient(#ffe588 0deg,#fff8d3 7deg,#bf7020 12deg,#212a73 13deg 22deg,#ffde79 23deg 30deg)!important
+}
+.avx.f-governor:after{
+ color:#521326!important;background:linear-gradient(135deg,#fffaac,#e29c28)!important;
+ font-family:serif!important;border-radius:22%!important
+}
+#frameGrid .opt small{display:block;color:#b9d7ef;font-size:11px}

@@ -82,42 +82,11 @@ const AVATAR_RE = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/;
 
 /* ---- 头像框 / 称号：按战绩解锁（服务端权威校验） ---- */
 /* ===== 等级系统：经验值 = 手数 + 胜场×5，升级解锁装扮 ===== */
-const XP_LEVELS = [0, 100, 300, 600, 1200, 2000, 4000, 8000]; // Lv.1~Lv.8 所需经验
-function levelOf(stats){
-  const xp = (stats.hands || 0) + (stats.wins || 0) * 5;
-  let lv = 1;
-  for (let i = XP_LEVELS.length - 1; i >= 0; i--) if (xp >= XP_LEVELS[i]) { lv = i + 1; break; }
-  return lv;
-}
-const FRAMES = {
-  none:    { name: '无框',       lv: 1 },
-  copper:  { name: '熔岩之心',       lv: 2 },
-  silver:  { name: '极地冰晶',       lv: 3 },
-  gold:    { name: '日耀之翼',       lv: 5 },
-  royal:   { name: '紫电星轨',     lv: 6 },
-  supreme: { name: '赤金王冠', wins: 100 },   // 特殊成就：胜场 100
-};
-const TITLES = {
-  '':       { name: '无称号',   lv: 1 },
-  新人:     { name: '新人',     lv: 1 },
-  常客:     { name: '牌桌常客', lv: 3 },
-  神算子:   { name: '神算子',   lv: 4 },
-  大赢家:   { name: '大赢家',   lv: 5 },
-  赌神:     { name: '赌神',     lv: 7 },
-  至尊赌神: { name: '至尊赌神', wins: 100 },     // 特殊成就：胜场 100
-};
-function unlockedKeys(defs, stats){
-  const lv = levelOf(stats || { hands: 0, wins: 0 });
-  const s = stats || { hands: 0, wins: 0 };
-  return Object.keys(defs).filter(k => {
-    const d = defs[k];
-    if (d.wins !== undefined) return (s.wins || 0) >= d.wins;  // 成就型（胜场）
-    return lv >= d.lv;                                          // 等级型
-  });
-}
+const {XP_LEVELS,levelOf,ranks,unlocked,visibleTitle,visibleFrame}=require('./ranks');
 function publicUser(u){
   const now=Date.now();
-  const frames=unlockedKeys(FRAMES,u.stats);
+  const available=unlocked(u.stats);
+  const frames=available.map(r=>r.frame);
   if(jade.eligible(store,u,now)) frames.push('jade');
   const s = u.stats || { hands: 0, wins: 0 };
   const xp = (s.hands || 0) + (s.wins || 0) * 5;
@@ -125,11 +94,11 @@ function publicUser(u){
   const nextAt = XP_LEVELS.find(t => t > xp) || null;
   return {
     id: u.id, name: u.name, avatar: u.avatar || '', bio: u.bio || '',
-    frame: jade.currentFrame(store,u,now), title: u.title || '',
+    frame: visibleFrame(u,jade.currentFrame(store,u,now)), title: visibleTitle(u),
     stats: s, level: lv, xp, nextLevelXp: nextAt,
     unlockedFrames: frames,
     jadeUntil: frames.includes('jade') ? store.jadeUntil : null,
-    unlockedTitles: unlockedKeys(TITLES, u.stats),
+    ranks, unlockedTitles: ['',...available.map(r=>r.title)],
   };
 }
 
@@ -305,8 +274,8 @@ function publicPlayer(room, p, seat){
     stats: uu ? uu.stats : { hands: 0, wins: 0 },
     level: uu ? levelOf(uu.stats) : 1,
     avatar: p.avatar || '',
-    frame: uu ? jade.currentFrame(store,uu) : 'none',
-    title: p.title || '',
+    frame: uu ? visibleFrame(uu,jade.currentFrame(store,uu)) : 'none',
+    title: visibleTitle(uu),
     stack: p.stack,
     bet: p.bet,
     committed: p.committed,
@@ -977,13 +946,14 @@ wss.on('connection', (ws, req) => {
           u.name = name;
         }
       }
+      const available=unlocked(u.stats);
       if (m.frame==='jade' && jade.eligible(store,u)) {
         u.wearJade=true;
-      } else if (unlockedKeys(FRAMES,u.stats).includes(m.frame)) {
+      } else if (available.some(r=>r.frame===m.frame)) {
         u.frame=m.frame;
         if (typeof u.wearJade==='boolean') u.wearJade=false;
       }
-      if (typeof m.title === 'string' && TITLES[m.title] && unlockedKeys(TITLES, u.stats).includes(m.title)) u.title = m.title;
+      if (m.title==='' || available.some(r=>r.title===m.title)) u.title = m.title;
       saveUsers();
       const p = room2Seat(ws);
       if (p) { p.name = u.name; p.avatar = u.avatar; p.frame = u.frame; p.title = u.title; }

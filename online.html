@@ -218,6 +218,8 @@
     font-size:12.5px;color:#cfe0d2;cursor:pointer;position:relative}
   .optgrid .opt.on{border-color:#ffd257;background:#2c3a30;color:#ffe9a8}
   .optgrid .opt.lock{opacity:.45;cursor:not-allowed}
+  #titleGrid .opt.lock{opacity:.78}
+  #titleGrid [data-title="德州州长"]:not(.lock){background:linear-gradient(135deg,#4a214f,#30204e);color:#ffdf91}
   .optgrid .opt .avx{width:30px;height:30px;font-size:13px;margin:0 auto 4px}
   .modal .stats{font-size:13px;color:#b9c7ba;margin:12px 0;text-align:center}
   .modal .btnrow{display:flex;gap:10px;margin-top:14px}
@@ -442,7 +444,7 @@
     <input type="text" id="pName" maxlength="12" />
     <label>个性签名（30 字内）</label>
     <input type="text" id="pBio" maxlength="30" placeholder="写点什么介绍自己…" />
-    <label>头像框 · 点击预览，升级解锁</label>
+    <label>头像框 · 与称号成套解锁，可自由混搭</label>
     <div class="jadeNote" id="jadeInfo"></div>
     <div class="optgrid" id="frameGrid"></div>
     <label>称号</label>
@@ -930,23 +932,9 @@ function updateControls(m){
 }
 
 /* ---------- 个人资料 ---------- */
-const FRAMES_DEF = [
-  { k:'none',    name:'无框',   need:'' },
-  { k:'copper',  name:'熔岩之心',   need:'Lv.2' },
-  { k:'silver',  name:'极地冰晶',   need:'Lv.3' },
-  { k:'gold',    name:'日耀之翼',   need:'Lv.5' },
-  { k:'royal',   name:'紫电星轨', need:'Lv.6' },
-  { k:'supreme', name:'赤金王冠', need:'胜场 100' },
-];
-const TITLES_DEF = [
-  { k:'',      name:'无称号' },
-  { k:'新人',   name:'新人' },
-  { k:'常客',   name:'牌桌常客', need:'Lv.3' },
-  { k:'神算子', name:'神算子',   need:'Lv.4' },
-  { k:'大赢家', name:'大赢家',   need:'Lv.5' },
-  { k:'赌神',   name:'赌神',     need:'Lv.7' },
-  { k:'至尊赌神', name:'至尊赌神', need:'胜场 100' },
-];
+function rankRequirement(r){
+  return [r.lv && 'Lv.'+r.lv,r.wins && r.wins+' 胜'].filter(Boolean).join(' 且 ');
+}
 let editAvatar = '';
 
 function openProfile(){
@@ -954,7 +942,7 @@ function openProfile(){
 }
 function renderProfile(u){
   const wr = u.stats.hands > 0 ? Math.round(u.stats.wins / u.stats.hands * 100) : 0;
-  $('pStats').textContent = `玩过 ${u.stats.hands} 手 · 赢 ${u.stats.wins} 手 · 胜率 ${wr}% · UID:${u.id.slice(0, 8)}`;
+  $('pStats').textContent = `Lv.${u.level} · ${u.xp} 经验 · 玩过 ${u.stats.hands} 手 · 赢 ${u.stats.wins} 手 · 胜率 ${wr}% · UID:${u.id.slice(0, 8)}`;
   $('pName').value = u.name;
   $('pBio').value = u.bio || '';
   editAvatar = u.avatar || '';
@@ -962,7 +950,8 @@ function renderProfile(u){
   pAv.outerHTML = avatarHTML({ ...u, avatar: editAvatar }, 88, 34).replace('class="avx', 'id="pAv" class="avx');
   $('pAv').parentElement.dataset.preview=u.frame||'none';
   const fg = $('frameGrid');
-  const frames=FRAMES_DEF.slice();
+  const frames=u.ranks.map(r=>({k:r.frame,name:r.name,need:rankRequirement(r),pair:r.title}));
+  const titles=[{k:'',name:'无称号'},...u.ranks.map(r=>({k:r.title,name:r.title,need:rankRequirement(r)}))];
   $('jadeInfo').textContent='';
   if(u.jadeUntil){
     frames.unshift({k:'jade',name:'碧落剑心'});
@@ -973,25 +962,26 @@ function renderProfile(u){
     const sel = (u.frame || 'none') === f.k;
     const demo = avatarHTML({ name: me.name, avatar: editAvatar, frame: f.k }, 44, 18);
     return `<div class="opt ${sel ? 'on' : ''} ${locked ? 'lock' : ''}" data-frame="${f.k}">
-      ${demo}<div>${f.name}</div>${locked ? `<div style="color:#7f938a">🔒 ${f.need}</div>` : ''}</div>`;
+      ${demo}<div>${esc(f.name)}</div>${f.pair ? `<small>配套 · ${esc(f.pair)}</small>` : ''}${locked ? `<div style="color:#7f938a">🔒 ${f.need}</div>` : ''}</div>`;
   }).join('');
   const tg = $('titleGrid');
-  tg.innerHTML = TITLES_DEF.map(t => {
+  tg.innerHTML = titles.map(t => {
     const locked = !u.unlockedTitles.includes(t.k);
     const sel = (u.title || '') === t.k;
     return `<div class="opt ${sel ? 'on' : ''} ${locked ? 'lock' : ''}" data-title="${esc(t.k)}">
-      <div style="font-size:15px;padding:6px 0">${t.name === '无称号' ? '—' : esc(t.name)}</div><div>${esc(t.name)}</div>${locked ? `<div style="color:#7f938a">🔒 ${t.need || ''}</div>` : ''}</div>`;
+      <div style="font-size:15px;padding:6px 0">${esc(t.name)}</div>
+      ${t.need ? `<div style="font-size:12px">${locked ? '🔒 ' : ''}${esc(t.need)}</div>` : ''}</div>`;
   }).join('');
   fg.querySelectorAll('.opt').forEach(el => el.addEventListener('click', () => {
     const key=el.dataset.frame;
     $('pAv').className='avx f-'+key;
     $('pAv').parentElement.dataset.preview=key;
-    if (el.classList.contains('lock')) { toast('仅预览 · '+FRAMES_DEF.find(f=>f.k===key).need+' 解锁'); return; }
+    if (el.classList.contains('lock')) { toast('仅预览 · '+frames.find(f=>f.k===key).need+' 解锁'); return; }
     fg.querySelectorAll('.opt').forEach(x => x.classList.remove('on'));
     el.classList.add('on');
   }));
   tg.querySelectorAll('.opt').forEach(el => el.addEventListener('click', () => {
-    if (el.classList.contains('lock')) { toast('还没解锁，多赢几手吧！'); return; }
+    if (el.classList.contains('lock')) { toast('解锁条件 · '+titles.find(t=>t.k===el.dataset.title).need); return; }
     tg.querySelectorAll('.opt').forEach(x => x.classList.remove('on'));
     el.classList.add('on');
   }));
