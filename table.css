@@ -138,7 +138,13 @@ body[data-view=game] #game{display:grid!important;grid-template-rows:auto minmax
 #aiRow .name{grid-column:2;grid-row:1}
 #aiRow .cards{grid-row:3}
 #aiRow .cards:empty{display:none}
-#aiRow .seat .tag.hand{display:none}
+#aiRow .seat>.tag.hand{
+ position:absolute;left:50%;top:100%;transform:translate(-50%,-22%);z-index:2;
+ margin:0;padding:2px 9px;border-radius:10px;border:1px solid #81e5ef;
+ background:#102945;color:#ddfaff;font-size:clamp(11px,1.7vh,15px);
+ white-space:nowrap;line-height:1.15;font-weight:700;pointer-events:none
+}
+#aiRow .winner>.tag.hand{background:#513314;border-color:#ffda80;color:#fff1ab}
 #aiRow .seat.winner .tag.win{position:absolute;top:-12px;right:0}
 #aiRow .seat.winner .cards{box-shadow:0 0 10px #ffdb85}
 @media(orientation:landscape){

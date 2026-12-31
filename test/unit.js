@@ -107,6 +107,12 @@ const sidepot = run(`(() => {
 })()`);
 assert(sidepot === '700,700,700', `摊牌结算错误: ${sidepot}（期望 700,700,700，AA 赢 700 底池）`);
 
+assert(run(`(() => {
+  renderSeats();
+  return G.players.every(p=>p.revealed && p.handName) &&
+    (aiRow.innerHTML.match(/class="tag hand"/g)||[]).length===2;
+})()`), '两名未获胜的对手都应显示牌型');
+
 const splitPot = run(`(() => {
   G.players = [makePlayer('你',true,0), makePlayer('B',false,1), makePlayer('C',false,2)];
   G.players[0].committed = 500; G.players[0].stack = 500;
@@ -120,6 +126,7 @@ const splitPot = run(`(() => {
   distributeShowdown();
   return G.players.map(p=>p.stack).join(',');
 })()`);
+assert(run(`!G.players[2].revealed && !G.players[2].handName`), '弃牌玩家不亮牌');
 assert(splitPot === '925,1125,950', `平分底池错误: ${splitPot}（期望 925,1125,950）`);
 
 assert(run(`(() => {

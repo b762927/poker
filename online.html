@@ -782,7 +782,6 @@ function renderSeats(m){
     const tags = [];
     if (!p.out) {
       if (p.allIn) tags.push('<span class="tag allin">全下</span>');
-      if (p.revealed && p.handName) tags.push(`<span class="tag hand">${esc(p.handName)}</span>`);
       if (p.wonThisHand && p.wonTotal > 0) tags.push(`<span class="tag win">+${p.wonTotal}</span>`);
     }
     if (p.isHost) tags.push('<span class="tag host">房主</span>');
@@ -798,6 +797,7 @@ function renderSeats(m){
       <div class="cards">${cards}</div>
       <div class="stack">${p.out ? '已出局' : `积分 ${p.stack}${p.stack < 0 ? '（欠）' : ''}`}</div>
       ${bet}
+      ${p.revealed && !p.folded && p.handName ? `<span class="tag hand">${esc(p.handName)}</span>` : ''}
     </div>`;
   }
   $('aiRow').innerHTML = html;
