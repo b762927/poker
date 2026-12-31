@@ -270,6 +270,7 @@
     <div>
       <div class="uname" id="lobbyName">-</div>
       <div class="ubio" id="lobbyBio"></div>
+      <div class="jadeNote" id="jadeLobby"></div>
     </div>
     <div class="spacer"></div>
     <button class="ghost small" id="btnProfile">👤 资料</button>
@@ -442,6 +443,7 @@
     <label>个性签名（30 字内）</label>
     <input type="text" id="pBio" maxlength="30" placeholder="写点什么介绍自己…" />
     <label>头像框 · 点击预览，升级解锁</label>
+    <div class="jadeNote" id="jadeInfo"></div>
     <div class="optgrid" id="frameGrid"></div>
     <label>称号</label>
     <div class="optgrid" id="titleGrid"></div>
@@ -614,6 +616,7 @@ function showLobby(){
   const av = avatarHTML(me, 56, 22);
   $('lobbyAv').outerHTML = av.replace('class="avx', 'id="lobbyAv" class="avx');
   $('lobbyName').innerHTML = esc(me.name) + (me.title ? `<span class="titlechip">${esc(me.title)}</span>` : '');
+  $('jadeLobby').textContent = me.jadeUntil ? '⚔ 补偿限定 · 碧落剑心已到账' : '';
   $('lobbyBio').textContent = me.bio || '（还没有签名）';
 }
 function showGame(){
@@ -698,8 +701,21 @@ function handleMsg(m){
       me = m.user;
       renderProfile(m.user); // 打开资料编辑弹窗
       break;
+    case 'jadeExpired':
     case 'profileOk':
       me = m.user;
+      $('hdrAv').outerHTML=avatarHTML(me,34,13).replace('class="avx','id="hdrAv" class="avx');
+      if(m.t==='jadeExpired'){
+        if($('lobby').style.display!=='none') showLobby();
+        const grid=$('frameGrid'),gift=grid.querySelector('[data-frame=jade]');
+        if(gift?.classList.contains('on')){
+          grid.querySelector('[data-frame="'+me.frame+'"]')?.click();
+        }
+        gift?.remove();
+        $('jadeInfo').textContent='';
+        toast('碧落剑心已到期');
+        break;
+      }
       if (S) render(S);
       closeProfile();
       toast('资料已保存 ✅');
@@ -946,7 +962,13 @@ function renderProfile(u){
   pAv.outerHTML = avatarHTML({ ...u, avatar: editAvatar }, 88, 34).replace('class="avx', 'id="pAv" class="avx');
   $('pAv').parentElement.dataset.preview=u.frame||'none';
   const fg = $('frameGrid');
-  fg.innerHTML = FRAMES_DEF.map(f => {
+  const frames=FRAMES_DEF.slice();
+  $('jadeInfo').textContent='';
+  if(u.jadeUntil){
+    frames.unshift({k:'jade',name:'碧落剑心'});
+    $('jadeInfo').textContent='⚔ 补偿限定 · 碧落剑心有效至 '+new Date(u.jadeUntil).toLocaleString('zh-CN',{hour12:false});
+  }
+  fg.innerHTML = frames.map(f => {
     const locked = !u.unlockedFrames.includes(f.k);
     const sel = (u.frame || 'none') === f.k;
     const demo = avatarHTML({ name: me.name, avatar: editAvatar, frame: f.k }, 44, 18);

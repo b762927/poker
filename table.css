@@ -303,3 +303,18 @@ body[data-view=game] #game{display:grid!important;grid-template-rows:auto minmax
 #raiseRow button[aria-pressed=true]{border-color:#ffdf87;background:#ffe29a;color:#472609;box-shadow:0 0 10px #ffbf534f}
 #raiseInput[aria-invalid=true]{outline:2px solid #ff928a}
 #raiseRow button:disabled{cursor:not-allowed;opacity:.38}
+
+/* 碧落剑心 · 青玉流光与鎏金剑徽 */
+.jadeNote{color:#73fbe0;font-size:12px;line-height:1.6}
+:is(.f-jade,[data-frame=jade],[data-preview=jade]){
+ --light:#ffe5a3;--base:#18d8b0;--deep:#034452;--crest:'⚔'
+}
+.avx.f-jade{outline:1px solid #84ffe8;outline-offset:3px}
+.avx.f-jade:before{
+ inset:-16%!important;animation-duration:5s!important;
+ background:repeating-conic-gradient(#fff9dd 0deg,#ffbf54 5deg,transparent 10deg,#00957f 18deg,#64ffe3 64deg,#fff 76deg,transparent 82deg 90deg)!important
+}
+.avx.f-jade:after{
+ background:linear-gradient(145deg,#138a79,#032736 75%)!important;
+ font-family:'Segoe UI Symbol',sans-serif!important;transform:scale(1.12)
+}

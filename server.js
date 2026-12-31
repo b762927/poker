@@ -31,7 +31,12 @@ const usersById = new Map(store.users.map(u => [u.id, u]));
 // 一次性迁移：老账号补 account 字段（等于注册时的名字）
 let _migrated = false;
 for (const u of store.users) { if (!u.account) { u.account = u.name; _migrated = true; } }
-if (_migrated) saveUsers();
+const jade=require('./jade');
+if (jade.grantJade(store)) {
+  // Fail startup if the one-time grant cannot be persisted.
+  writeData(DATA_FILE,store);
+  console.log('碧落剑心已发放，账号数',store.users.length,'到期时间',new Date(store.jadeUntil).toISOString());
+} else if (_migrated) saveUsers();
 function saveUsers(){
   try { writeData(DATA_FILE,store); }
   catch (e) { console.error('保存 users.json 失败:', e.message); }
@@ -111,15 +116,19 @@ function unlockedKeys(defs, stats){
   });
 }
 function publicUser(u){
+  const now=Date.now();
+  const frames=unlockedKeys(FRAMES,u.stats);
+  if(jade.eligible(store,u,now)) frames.push('jade');
   const s = u.stats || { hands: 0, wins: 0 };
   const xp = (s.hands || 0) + (s.wins || 0) * 5;
   const lv = levelOf(s);
   const nextAt = XP_LEVELS.find(t => t > xp) || null;
   return {
     id: u.id, name: u.name, avatar: u.avatar || '', bio: u.bio || '',
-    frame: u.frame || 'none', title: u.title || '',
+    frame: jade.currentFrame(store,u,now), title: u.title || '',
     stats: s, level: lv, xp, nextLevelXp: nextAt,
-    unlockedFrames: unlockedKeys(FRAMES, u.stats),
+    unlockedFrames: frames,
+    jadeUntil: frames.includes('jade') ? store.jadeUntil : null,
     unlockedTitles: unlockedKeys(TITLES, u.stats),
   };
 }
@@ -296,7 +305,7 @@ function publicPlayer(room, p, seat){
     stats: uu ? uu.stats : { hands: 0, wins: 0 },
     level: uu ? levelOf(uu.stats) : 1,
     avatar: p.avatar || '',
-    frame: p.frame || 'none',
+    frame: uu ? jade.currentFrame(store,uu) : 'none',
     title: p.title || '',
     stack: p.stack,
     bet: p.bet,
@@ -820,6 +829,19 @@ function resumeIfPaused(room){
 }
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 512 * 1024 });
+// Node timers cannot span 30 days in one timeout.
+function scheduleJadeExpiry(){
+  const remaining=store.jadeUntil-Date.now();
+  if (remaining>0) {
+    setTimeout(scheduleJadeExpiry,Math.min(remaining,86400000)).unref();
+    return;
+  }
+  for(const ws of wss.clients) {
+    if(typeof ws.user?.wearJade==='boolean') safeSend(ws,{t:'jadeExpired',user:publicUser(ws.user)});
+  }
+  for(const room of rooms.values()) broadcast(room);
+}
+scheduleJadeExpiry();
 
 function handleRegister(ws, m){
   const account = String(m.account || '').trim();
@@ -955,7 +977,12 @@ wss.on('connection', (ws, req) => {
           u.name = name;
         }
       }
-      if (typeof m.frame === 'string' && FRAMES[m.frame] && unlockedKeys(FRAMES, u.stats).includes(m.frame)) u.frame = m.frame;
+      if (m.frame==='jade' && jade.eligible(store,u)) {
+        u.wearJade=true;
+      } else if (unlockedKeys(FRAMES,u.stats).includes(m.frame)) {
+        u.frame=m.frame;
+        if (typeof u.wearJade==='boolean') u.wearJade=false;
+      }
       if (typeof m.title === 'string' && TITLES[m.title] && unlockedKeys(TITLES, u.stats).includes(m.title)) u.title = m.title;
       saveUsers();
       const p = room2Seat(ws);

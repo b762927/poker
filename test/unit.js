@@ -144,5 +144,20 @@ assert(run(`(() => {
   return b.hasActed && b.bet===10 && G.currentBet===10;
 })()`), '单机每个阶段每人仅首次行动可加注');
 
+const jade=require('../jade');
+const accounts={users:[{frame:'gold'},{frame:'none'}]};
+assert(jade.grantJade(accounts,1000),'首次发放');
+const end=1000+30*86400000;
+const saved=JSON.parse(JSON.stringify(accounts));
+const [a,b]=saved.users;
+assert(saved.jadeUntil===end && saved.users.every(u=>jade.currentFrame(saved,u,end-1)==='jade'),'全员补偿 30 天');
+b.wearJade=false;
+const newcomer={frame:'none'};
+saved.users.push(newcomer);
+assert(!jade.grantJade(saved,2000) && saved.jadeUntil===end,'重启不续期');
+assert(!jade.eligible(saved,newcomer,2000),'新账号不补发');
+assert(jade.eligible(saved,b,2000) && jade.currentFrame(saved,b,2000)==='none','可自由换下');
+assert(!jade.grantJade(saved,end+1) && !jade.eligible(saved,a,end) && jade.currentFrame(saved,a,end)==='gold','到期恢复原框且不重复发放');
+
 if (failed) { console.error(`\n单元测试失败 ${failed} 项`); process.exit(1); }
 console.log('单元测试全部通过 ✅');
