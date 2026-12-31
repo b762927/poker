@@ -231,7 +231,6 @@ function newRoom(mode, maxRounds){
     maxRounds: Math.max(0, parseInt(maxRounds, 10) || 0), // 0 = 不限轮数
     roundSize: 0,          // 一轮 = 开赛时在座玩家各当一次小盲的手数
     sbSeat: -1, bbSeat: -1,
-    raiseLocked: false,  // 盲注不计，每个发牌阶段只允许一次主动下注或加注
     maxBet: 500,           // 每手单注上限（0 = 不限，房主可调）
     turnMs: TURN_MS,       // 每步行动限时（房主可调）
     hostSeat: -1,
@@ -337,7 +336,7 @@ function stateFor(room, seat){
     totalHands: room.maxRounds > 0 ? room.maxRounds * Math.max(1, room.roundSize) : 0,
     sbSeat: room.sbSeat,
     bbSeat: room.bbSeat,
-    raiseLocked: room.raiseLocked,
+    raiseLocked: !!me && (me.hasActed || (room.maxBet > 0 && room.currentBet + MIN_BET > room.maxBet)),
     turnEndsAt: room.pending ? room.pending.startedAt + (room.turnMs || TURN_MS) : 0,
     maxBet: room.maxBet,
     minBet: MIN_BET,
@@ -375,7 +374,6 @@ function postBlind(room, p, amt, label){
   addLog(room, `${p.name} ${label} ${amt}`);
 }
 function collectBets(room){
-  room.raiseLocked = false;
   for (const p of room.players) { p.bet = 0; p.hasActed = false; }
   room.currentBet = 0;
   room.minRaise = MIN_BET;
@@ -386,16 +384,17 @@ function findNextNeedingAction(room, start){
     const i = (start + k) % n;
     const p = room.players[i];
     if (p.out || p.folded) continue;
+    // 已行动者只在需要补齐差额时再次行动，加注不重置其他人的行动记录。
     if (!p.hasActed || p.bet < room.currentBet) return i;
   }
   return -1;
 }
-function legalRaise(room, amount){
-  return !room.raiseLocked && Number.isInteger(amount)
+function legalRaise(room, p, amount){
+  return !p.hasActed && Number.isInteger(amount)
     && amount >= room.currentBet + MIN_BET && amount <= (room.maxBet || 1000000000);
 }
 function applyAction(room, p, act){
-  if (act.type==='raise' && !legalRaise(room,act.amount)) return;
+  if (act.type==='raise' && !legalRaise(room,p,act.amount)) return;
   room.actor = -1; // 行动后立刻清除，避免旧状态让客户端误以为还在等他
   const toCall = room.currentBet - p.bet; // 记分制：分数不够也照跟（记负分）
   if (act.type === 'fold') {
@@ -419,10 +418,6 @@ function applyAction(room, p, act){
     room.currentBet = raiseTo;
     if (raiseTo >= 100) room.raised100 = true;
     room.minRaise = MIN_BET;
-    room.raiseLocked = true;
-    for (const q of room.players) {
-      if (q !== p && !q.folded && !q.out) q.hasActed = false;
-    }
     p.hasActed = true;
     if (prevBet === 0) addLog(room, `${p.name} 下注 ${raiseTo}${p.stack < 0 ? '（欠分）' : ''}`);
     else addLog(room, `${p.name} 加注到 ${raiseTo}${p.stack < 0 ? '（欠分）' : ''}`);
@@ -464,8 +459,8 @@ function settlePending(room, seat, act){
     const a = (act && typeof act.type === 'string') ? act : autoAct(room, room.players[seat]);
     if (!['call','check','raise','fold'].includes(a.type)) return;
     if (a.type === 'check' && room.players[seat].bet < room.currentBet) return;
-    if (a.type === 'raise' && !legalRaise(room,a.amount)) {
-      safeSend(room.players[seat].ws,{t:'notice',text:room.raiseLocked?'本轮已有人下注，只能跟注或弃牌':'请检查本轮下注总额'});
+    if (a.type === 'raise' && !legalRaise(room,room.players[seat],a.amount)) {
+      safeSend(room.players[seat].ws,{t:'notice',text:room.players[seat].hasActed?'你本轮已行动，只能跟注或弃牌':'请检查本轮下注总额'});
       return;
     }
     pd.finish(a);
@@ -518,7 +513,6 @@ async function startHand(room){
 
   room.handNo++;
   if (room.handNo === 1) room.roundSize = seated.length; // 一轮 = 开赛时在座玩家各当一次小盲
-  room.raiseLocked = false;
   let d = room.dealer;
   for (let k = 0; k < room.players.length; k++) {
     d = (d + 1) % room.players.length;
@@ -609,7 +603,7 @@ async function bettingLoop(room, startCursor, token){
       const made = room.board.length ? Math.floor(bestHand([...p.hole,...room.board],room.mode)/15**5) : 0;
       const strong = made >= 2 || pair || (!room.board.length && high >= 12);
       const amount = Math.min(room.currentBet+40, room.maxBet || 1000000000);
-      const raise = legalRaise(room,amount) && Math.random() < (strong ? .34 : .06);
+      const raise = legalRaise(room,p,amount) && Math.random() < (strong ? .34 : .06);
       applyAction(room,p,raise ? { type:'raise',amount } :
         {type:cost ? (!strong && cost>20 && Math.random()<.38 ? 'fold':'call') : 'check'});
       broadcast(room);
@@ -755,7 +749,6 @@ function restartGame(room){
   room.state = 'idle';
   room.handNo = 0;
   room.roundSize = 0;
-  room.raiseLocked = false;
   room.sbSeat = -1;
   room.bbSeat = -1;
   room.gameOver = false;

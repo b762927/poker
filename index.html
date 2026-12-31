@@ -311,7 +311,6 @@ const G = {
   handNo: 0,
   handEnded: false,
   humanTurn: false,
-  raiseLocked: false,
   gen: 0,
   gameOver: false,
   statusMsg: '',
@@ -372,7 +371,6 @@ function postBlind(p, amt, label){
 }
 
 function collectBets(){
-  G.raiseLocked = false;
   for (const p of G.players) { p.bet = 0; p.hasActed = false; }
   G.currentBet = 0;
   G.minRaise = MIN_BET;
@@ -384,6 +382,7 @@ function findNextNeedingAction(start){
     const i = (start + k) % n;
     const p = G.players[i];
     if (p.out || p.folded) continue;
+    // 已行动者只在需要补齐差额时再次行动，加注不重置其他人的行动记录。
     if (!p.hasActed || p.bet < G.currentBet) return i;
   }
   return -1;
@@ -417,9 +416,8 @@ function applyAction(p, act){
     return;
   }
   if (act.type === 'raise') {
-    if (G.raiseLocked || !Number.isInteger(act.amount) || act.amount < G.currentBet+MIN_BET) return;
+    if (p.hasActed || !Number.isInteger(act.amount) || act.amount < G.currentBet+MIN_BET) return;
     const raiseTo = act.amount;
-    G.raiseLocked = true;
     const prevBet = G.currentBet;
     const add = raiseTo - p.bet;
     p.stack -= add;
@@ -428,9 +426,6 @@ function applyAction(p, act){
     G.minRaise = MIN_BET;
     G.currentBet = raiseTo;
     if (raiseTo >= 100) G.raised100 = true;
-    for (const q of G.players) {
-      if (q !== p && !q.folded && !q.out) q.hasActed = false;
-    }
     p.hasActed = true;
     if (prevBet === 0) addLog(`${p.name} 下注 ${raiseTo}${p.stack < 0 ? '（欠分）' : ''}`);
     else addLog(`${p.name} 加注到 ${raiseTo}${p.stack < 0 ? '（欠分）' : ''}`);
@@ -483,7 +478,7 @@ function aiDecide(p){
   const rnd = Math.random();
 
   const tryRaise = (frac) => {
-    if(G.raiseLocked) return {type:toCall>0?'call':'check'};
+    if(p.hasActed) return {type:toCall>0?'call':'check'};
     const potAfter = pot + toCall;
     let target = G.currentBet + Math.max(G.minRaise, Math.round(potAfter * frac / 10) * 10);
     // 电脑不主动欠分：加注上限不超过自己现有分数
@@ -567,7 +562,6 @@ async function startHand(){
   G.stage = 'preflop';
   G.state = 'playing';
   G.raised100 = false;
-  G.raiseLocked = false;
 
   for (const p of G.players) {
     p.hole = [];
@@ -868,9 +862,9 @@ function updateControls(){
     btnCall.style.display = toCall > 0 ? '' : 'none';
     btnCall.textContent = `跟注 ${toCall}`;
 
-    if(G.raiseLocked)statusMsg.textContent='本轮已下注，请跟注或弃牌';
+    if(human.hasActed)statusMsg.textContent='你本轮已行动，请跟注或弃牌';
     betControls.show({key:G.gen+'/'+G.stage,currentBet:G.currentBet,minimum:MIN_BET,
-      player:human,locked:G.raiseLocked,initial:50});
+      player:human,locked:human.hasActed,initial:50});
   } else {
     actionRow.style.display = 'none';
     betControls.hide();

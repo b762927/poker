@@ -855,7 +855,7 @@ function renderScoreboard(m){
     </tr>`;
   });
   html += '</table>';
-  if (m.raiseLocked && m.state==='playing') html+='<div>本轮已下注，只能跟注或弃牌</div>';
+  if (m.raiseLocked && m.myTurn) html+='<div>本轮只能跟注或弃牌</div>';
   $('scoreboard').innerHTML = html;
 }
 
@@ -900,9 +900,8 @@ function updateControls(m){
     $('actionRow').style.display = 'none';
     betControls.hide();
     const actorP = m.players[m.actor];
-    const lockHint = m.raiseLocked ? '｜🔒 加注已锁定' : '';
     if (m.state === 'playing' && actorP) {
-      $('statusMsg').textContent = `等待 ${esc(actorP.name)} 行动…${actorP.connected ? '' : '（托管中）'}${lockHint}`;
+      $('statusMsg').textContent = `等待 ${esc(actorP.name)} 行动…${actorP.connected ? '' : '（托管中）'}`;
     } else if (m.gameOver) {
       const top = m.players.slice().sort((a,b)=>b.stack-a.stack)[0];
       $('statusMsg').textContent = top ? `比赛结束！冠军：${esc(top.name)}（${top.stack}）。房主可重置积分再来。` : '比赛结束';

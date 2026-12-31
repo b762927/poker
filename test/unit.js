@@ -128,13 +128,21 @@ assert(run(`(() => {
   collectBets();
   applyAction(a,{type:'raise',amount:100});
   applyAction(b,{type:'raise',amount:200});
-  if(!G.raiseLocked || G.currentBet!==100 || b.bet!==0 || b.hasActed) return false;
-  applyAction(b,{type:'call'});
-  if(b.bet!==100) return false;
+  if(G.currentBet!==200 || b.bet!==200 || !a.hasActed) return false;
+  applyAction(a,{type:'raise',amount:300});
+  if(G.currentBet!==200 || a.bet!==100) return false;
+  applyAction(a,{type:'call'});
+  if(a.bet!==200) return false;
+  collectBets();
+  applyAction(a,{type:'check'});
+  applyAction(b,{type:'raise',amount:100});
+  applyAction(a,{type:'raise',amount:200});
+  if(G.currentBet!==100 || a.bet!==0) return false;
+  applyAction(a,{type:'call'});
   collectBets();
   applyAction(b,{type:'raise',amount:10});
-  return G.raiseLocked && b.bet===10 && G.currentBet===10;
-})()`), '单机每个发牌阶段只允许一次主动下注');
+  return b.hasActed && b.bet===10 && G.currentBet===10;
+})()`), '单机每个阶段每人仅首次行动可加注');
 
 if (failed) { console.error(`\n单元测试失败 ${failed} 项`); process.exit(1); }
 console.log('单元测试全部通过 ✅');
