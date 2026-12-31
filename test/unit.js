@@ -144,12 +144,18 @@ assert(run(`(() => {
   applyAction(a,{type:'check'});
   applyAction(b,{type:'raise',amount:100});
   applyAction(a,{type:'raise',amount:200});
-  if(G.currentBet!==100 || a.bet!==0) return false;
+  if(G.currentBet!==200 || a.bet!==200 || !a.hasRaised) return false;
+  applyAction(b,{type:'call'});
+  collectBets();
+  G.currentBet=20;
   applyAction(a,{type:'call'});
+  applyAction(b,{type:'raise',amount:50});
+  applyAction(a,{type:'raise',amount:100});
+  if(a.bet!==100 || G.currentBet!==100) return false;
   collectBets();
   applyAction(b,{type:'raise',amount:10});
   return b.hasActed && b.bet===10 && G.currentBet===10;
-})()`), '单机每个阶段每人仅首次行动可加注');
+})()`), '每阶段每人可主动加注一次，过牌和跟注不消耗机会');
 
 const jade=require('../jade');
 const accounts={users:[{frame:'gold'},{frame:'none'}]};

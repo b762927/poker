@@ -329,7 +329,7 @@ function makePlayer(name, isHuman, idx){
     committed: 0,
     folded: false,
     allIn: false,
-    hasActed: false,
+    hasActed: false, hasRaised: false,
     out: false,
     revealed: false,
     wonThisHand: false,
@@ -371,7 +371,7 @@ function postBlind(p, amt, label){
 }
 
 function collectBets(){
-  for (const p of G.players) { p.bet = 0; p.hasActed = false; }
+  for (const p of G.players) { p.bet = 0; p.hasActed = false; p.hasRaised = false; }
   G.currentBet = 0;
   G.minRaise = MIN_BET;
 }
@@ -416,7 +416,7 @@ function applyAction(p, act){
     return;
   }
   if (act.type === 'raise') {
-    if (p.hasActed || !Number.isInteger(act.amount) || act.amount < G.currentBet+MIN_BET) return;
+    if (p.hasRaised || !Number.isInteger(act.amount) || act.amount < G.currentBet+MIN_BET) return;
     const raiseTo = act.amount;
     const prevBet = G.currentBet;
     const add = raiseTo - p.bet;
@@ -427,6 +427,7 @@ function applyAction(p, act){
     G.currentBet = raiseTo;
     if (raiseTo >= 100) G.raised100 = true;
     p.hasActed = true;
+    p.hasRaised = true;
     if (prevBet === 0) addLog(`${p.name} 下注 ${raiseTo}${p.stack < 0 ? '（欠分）' : ''}`);
     else addLog(`${p.name} 加注到 ${raiseTo}${p.stack < 0 ? '（欠分）' : ''}`);
     return;
@@ -478,7 +479,7 @@ function aiDecide(p){
   const rnd = Math.random();
 
   const tryRaise = (frac) => {
-    if(p.hasActed) return {type:toCall>0?'call':'check'};
+    if(p.hasRaised) return {type:toCall>0?'call':'check'};
     const potAfter = pot + toCall;
     let target = G.currentBet + Math.max(G.minRaise, Math.round(potAfter * frac / 10) * 10);
     // 电脑不主动欠分：加注上限不超过自己现有分数
@@ -569,7 +570,7 @@ async function startHand(){
     p.committed = 0;
     p.folded = false;
     p.allIn = false;
-    p.hasActed = false;
+    p.hasActed = false; p.hasRaised = false;
     p.revealed = false;
     p.wonThisHand = false;
     p.wonTotal = 0;
@@ -734,7 +735,7 @@ function finishHand(){
   G.humanTurn = false;
   G.actor = -1;
   G.currentBet = 0;
-  for (const p of G.players) { p.bet = 0; p.hasActed = false; }
+  for (const p of G.players) { p.bet = 0; p.hasActed = false; p.hasRaised = false; }
 
   // 记分制：没有淘汰，游戏一直进行（可点“重新开始”重置）
   G.state = 'over';
@@ -865,9 +866,9 @@ function updateControls(){
     btnCall.style.display = toCall > 0 ? '' : 'none';
     btnCall.textContent = `跟注 ${toCall}`;
 
-    if(human.hasActed)statusMsg.textContent='你本轮已行动，请跟注或弃牌';
+    if(human.hasRaised)statusMsg.textContent='你本轮已加注，请跟注或弃牌';
     betControls.show({key:G.gen+'/'+G.stage,currentBet:G.currentBet,minimum:MIN_BET,
-      player:human,locked:human.hasActed,initial:50});
+      player:human,locked:human.hasRaised,initial:50});
   } else {
     actionRow.style.display = 'none';
     betControls.hide();

@@ -899,7 +899,7 @@ function updateControls(m){
       const sec = Math.max(0, Math.ceil((m.turnEndsAt - Date.now()) / 1000));
       remain = `（剩 ${sec} 秒）`;
     }
-    $('statusMsg').textContent = `${m.raiseLocked?'请跟注或弃牌':'轮到你行动'} ${remain}`;
+    $('statusMsg').textContent = `${m.raiseLocked?(m.raiseLockReason||'请跟注或弃牌'):'轮到你行动'} ${remain}`;
     $('actionRow').style.display = 'flex';
     const toCall = m.currentBet - me_.bet;
     $('btnCheck').style.display = toCall <= 0 ? '' : 'none';
@@ -1224,7 +1224,7 @@ function bindUI(){
   setInterval(() => {
     if (S && S.myTurn && S.turnEndsAt) {
       const sec = Math.max(0, Math.ceil((S.turnEndsAt - Date.now()) / 1000));
-      $('statusMsg').textContent = `${S.raiseLocked?'请跟注或弃牌':'轮到你行动'}（剩 ${sec} 秒）`;
+      $('statusMsg').textContent = `${S.raiseLocked?(S.raiseLockReason||'请跟注或弃牌'):'轮到你行动'}（剩 ${sec} 秒）`;
     }
   }, 1000);
 }

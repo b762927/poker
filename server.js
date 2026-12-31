@@ -194,7 +194,7 @@ function makeSeat(name, idx){
     stack: START_STACK,
     hole: [],
     bet: 0, committed: 0,
-    folded: false, allIn: false, hasActed: false,
+    folded: false, allIn: false, hasActed: false, hasRaised: false,
     out: false, waiting: false,
     revealed: false,
     wonThisHand: false, wonTotal: 0,
@@ -296,6 +296,7 @@ function publicPlayer(room, p, seat){
 
 function stateFor(room, seat){
   const me = room.players[seat];
+  const lock=raiseLockReason(room,me);
   return {
     t: 'state', practice: !!room.practice,
     room: room.code,
@@ -314,7 +315,8 @@ function stateFor(room, seat){
     totalHands: room.maxRounds > 0 ? room.maxRounds * Math.max(1, room.roundSize) : 0,
     sbSeat: room.sbSeat,
     bbSeat: room.bbSeat,
-    raiseLocked: !!me && (me.hasActed || (room.maxBet > 0 && room.currentBet + MIN_BET > room.maxBet)),
+    raiseLocked: !!lock,
+    raiseLockReason: lock,
     turnEndsAt: room.pending ? room.pending.startedAt + (room.turnMs || TURN_MS) : 0,
     maxBet: room.maxBet,
     minBet: MIN_BET,
@@ -352,7 +354,7 @@ function postBlind(room, p, amt, label){
   addLog(room, `${p.name} ${label} ${amt}`);
 }
 function collectBets(room){
-  for (const p of room.players) { p.bet = 0; p.hasActed = false; }
+  for (const p of room.players) { p.bet = 0; p.hasActed = false; p.hasRaised = false; }
   room.currentBet = 0;
   room.minRaise = MIN_BET;
 }
@@ -367,8 +369,13 @@ function findNextNeedingAction(room, start){
   }
   return -1;
 }
+function raiseLockReason(room,p){
+  if (p?.hasRaised) return '本轮已加注';
+  if (room.maxBet>0 && room.currentBet+MIN_BET>room.maxBet) return '已达加注上限';
+  return '';
+}
 function legalRaise(room, p, amount){
-  return !p.hasActed && Number.isInteger(amount)
+  return !raiseLockReason(room,p) && Number.isInteger(amount)
     && amount >= room.currentBet + MIN_BET && amount <= (room.maxBet || 1000000000);
 }
 function applyAction(room, p, act){
@@ -397,6 +404,7 @@ function applyAction(room, p, act){
     if (raiseTo >= 100) room.raised100 = true;
     room.minRaise = MIN_BET;
     p.hasActed = true;
+    p.hasRaised = true;
     if (prevBet === 0) addLog(room, `${p.name} 下注 ${raiseTo}${p.stack < 0 ? '（欠分）' : ''}`);
     else addLog(room, `${p.name} 加注到 ${raiseTo}${p.stack < 0 ? '（欠分）' : ''}`);
   }
@@ -438,7 +446,8 @@ function settlePending(room, seat, act){
     if (!['call','check','raise','fold'].includes(a.type)) return;
     if (a.type === 'check' && room.players[seat].bet < room.currentBet) return;
     if (a.type === 'raise' && !legalRaise(room,room.players[seat],a.amount)) {
-      safeSend(room.players[seat].ws,{t:'notice',text:room.players[seat].hasActed?'你本轮已行动，只能跟注或弃牌':'请检查本轮下注总额'});
+      const reason=raiseLockReason(room,room.players[seat]);
+      safeSend(room.players[seat].ws,{t:'notice',text:reason?reason+'，只能跟注或弃牌':'请检查本轮下注总额'});
       return;
     }
     pd.finish(a);
@@ -473,7 +482,7 @@ async function startHand(room){
     p.bet = 0; p.committed = 0;
     p.folded = p.waiting;
     p.allIn = false;
-    p.hasActed = false;
+    p.hasActed = false; p.hasRaised = false;
     p.revealed = false;
     p.wonThisHand = false;
     p.wonTotal = 0;
@@ -676,7 +685,7 @@ function finishHand(room){
   if (!room.practice) saveUsers();
   for (const p of room.players) {
     p.bet = 0;
-    p.hasActed = false;
+    p.hasActed = false; p.hasRaised = false;
   }
   for (const p of room.players) p.waiting = false; // 中途加入者下一手开始生效
 

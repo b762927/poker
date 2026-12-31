@@ -83,6 +83,18 @@ async function client() {
   await raiser.request({t:'act',act:{type:'raise',amount:200}},'notice',m=>m.text.includes('只能'));
   const flop=await raiser.request({t:'act',act:{type:'call'}},'state',s=>s.stage==='flop'&&s.actor>=0);
   assert(!flop.raiseLocked&&flop.currentBet===0&&flop.pot===220&&flop.board.length===3);
+  const checker=pair[flop.actor], bettor=pair[1-flop.actor];
+  const next=bettor.request(null,'state',s=>s.myTurn);
+  checker.ws.send(JSON.stringify({t:'act',act:{type:'check'}}));
+  await next;
+  const afterCheck=checker.request(null,'state',s=>s.myTurn && s.currentBet===50);
+  bettor.ws.send(JSON.stringify({t:'act',act:{type:'raise',amount:50}}));
+  assert.equal((await afterCheck).raiseLocked,false);
+  const facing100=bettor.request(null,'state',s=>s.myTurn && s.currentBet===100);
+  checker.ws.send(JSON.stringify({t:'act',act:{type:'raise',amount:100}}));
+  assert.equal((await facing100).raiseLockReason,'本轮已加注');
+  const turnState=await bettor.request({t:'act',act:{type:'call'}},'state',s=>s.stage==='turn' && s.actor>=0);
+  assert(!turnState.raiseLocked && turnState.pot===420);
   other.ws.close();
   const state=await a.request({t:'practice',count:5,maxRounds:3,mode:'short'},'state',s=>s.players.length===6);
   assert(state.practice && state.players.slice(1).every(p=>p.bot&&!p.hole));
